@@ -11,6 +11,10 @@ Theseus is a free, public repair atlas. Visitors can browse repair guides, track
 
 Edit the application files under `dist`. The public deployment packages that folder. The mobile frame is available only from the local preview server.
 
+## Ship map
+
+The first homepage visit in a browsing session plays a short overhead sailing intro. Use **Skip intro** to enter immediately or **Ship map → Replay intro** to see it again. Reduced motion skips the intro and zoom. Each part of the ship links to a section, including the steering wheel for Guides and the mast wrench for Settings.
+
 ## Photo Repair Assistant
 
 Take or upload one photo and write a short description. Gemini reports visible clues, what it can't confirm, and safe first steps. When Gemini is unavailable, Theseus suggests curated guides using the description.
@@ -26,6 +30,7 @@ The worker sends the repair instructions with each request. If you want to edit 
 - `dist/index.html` — page structure, accessible navigation, search, filters, and guide containers.
 - `dist/styles.css` — the responsive visual system: Aegean blue, clay, cream, repair seams, and large type.
 - `dist/app.js` — search, filtering, saved guides, guide views, video playback, and local step progress.
+- `dist/harbor.js` and `dist/voyage.css` — ship artwork, sailing intro, map controls, and destination transitions.
 - `dist/guides.js` and `dist/extra-guides.js` — the 32 repair guides and source links.
 - `dist/ai.js` and `dist/guide-search.js` — the Repair Assistant and browser-based guide search.
 - `dist/my-guides.js` — the personal guide library, reader, and editor.

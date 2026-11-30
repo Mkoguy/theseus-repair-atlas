@@ -4,7 +4,7 @@ import { createPersonalGuides } from './my-guides.js?v=harbor'
 import { difficultyMarkup, difficultyStars } from './guide-difficulty.js'
 import { initPartsTools } from './parts-tools.js?v=outreach'
 import { buildGuideSearch } from './guide-search.js'
-import { initHarbor } from './harbor.js'
+import { initHarbor } from './harbor.js?v=voyage'
 
 const $ = selector => document.querySelector(selector)
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
@@ -169,6 +169,7 @@ function route() {
     renderCatalog()
   }
   document.body.dataset.view = view
+  harbor.sync(hash, view)
   $('#settings-view').hidden = hash !== 'settings'
   $('#start-view').hidden = view !== 'home' && view !== 'ai'
   $('.atlas-hero').hidden = view !== 'home'
@@ -223,10 +224,7 @@ function route() {
     $('#guide-view').hidden = true
     $('#home-view').hidden = false
     document.title = 'Theseus — The repair atlas'
-    if (view === 'home') {
-      assistant.open()
-      playHarborIntro()
-    }
+    if (view === 'home') assistant.open()
     if (view === 'browse' || view === 'guides') window.scrollTo({ top: 0, behavior: 'instant' })
     else if (hash === 'method') requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView())
     else if (hash === 'home' || !hash) window.scrollTo({ top: 0, behavior: 'instant' })
@@ -339,6 +337,7 @@ document.addEventListener('click', async event => {
 })
 
 document.addEventListener('keydown', event => {
+  if ($('#sailing-dialog').open) return
   if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
     event.preventDefault()
     const searchField = document.body.dataset.view === 'browse' ? '#browse-query' : document.body.dataset.view === 'my-guides' && $('#my-guide-search') ? '#my-guide-search' : '#header-query'
@@ -361,7 +360,7 @@ for (const [id, values, allLabel] of [
 }
 renderCatalog()
 applyPreferences()
-const playHarborIntro = initHarbor()
+const harbor = initHarbor()
 $('#home-guide-count').textContent = guides.length + ' free guides'
 for (const id of ['clean-bike-chain', 'hand-sewn-denim-patch', 'loose-cabinet-knob', 'clean-computer-keyboard']) {
   const guide = guideById.get(id)
@@ -382,5 +381,6 @@ const assistant = initAiGuide({
 })
 const partsTools = initPartsTools()
 window.addEventListener('hashchange', route)
+harbor.start()
 route()
 

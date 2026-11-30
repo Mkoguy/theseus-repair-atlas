@@ -14,9 +14,10 @@
     <link rel="stylesheet" href="./refinements.css?v=harbor">
     <link rel="stylesheet" href="./workspace.css?v=guide-photos">
     <link rel="stylesheet" href="./workbench.css?v=parts-agent">
-    <link rel="stylesheet" href="./atlas.css?v=harbor">
-    <link rel="stylesheet" href="./modern.css?v=photo">
-    <script type="module" src="./app.js?v=photo"></script>
+    <link rel="stylesheet" href="./atlas.css?v=voyage">
+    <link rel="stylesheet" href="./modern.css?v=voyage">
+    <link rel="stylesheet" href="./voyage.css?v=1">
+    <script type="module" src="./app.js?v=voyage"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
@@ -43,12 +44,30 @@
           <a href="#my-guides">My Guides</a>
           <a href="#parts-tools">Parts Agent</a>
           <a href="#ai">Repair Assistant</a>
+          <button class="ship-map-button" type="button" id="open-ship-map" aria-haspopup="dialog">Ship map</button>
         </nav>
       </div>
     </header>
 
+    <dialog id="sailing-dialog" class="sailing-dialog" aria-labelledby="sailing-title">
+      <div class="sailing-bar">
+        <h1 id="sailing-title">Ship map</h1>
+        <button id="leave-sailing" class="sailing-control" type="button" autofocus>Skip intro</button>
+      </div>
+      <div class="sailing-chart" data-ship-mount></div>
+      <div class="sailing-footer">
+        <button id="replay-sailing" class="sailing-control" type="button">Replay intro</button>
+        <button id="enter-theseus" class="sailing-control sailing-enter" type="button">Enter Theseus</button>
+      </div>
+    </dialog>
+
     <div class="site-layout">
       <div class="ad-slot" aria-hidden="true"><img src="./assets/blank-banner.png" width="160" height="600" alt=""></div>
+      <div class="site-voyage">
+      <aside id="ship-dock" class="ship-dock" aria-label="Ship navigation">
+        <div class="ship-dock-title"><h2>Ship map</h2><span id="ship-destination"></span></div>
+        <div data-ship-mount></div>
+      </aside>
     <main id="main" tabindex="-1">
       <div id="start-view" class="start-view shell" hidden>
         <section class="atlas-hero" aria-labelledby="hero-title">
@@ -59,14 +78,6 @@
               <a class="atlas-text-link" href="#guides">Browse repair guides</a>
             </div>
           </div>
-          <figure class="harbor">
-            <div class="harbor-scene" id="harbor-scene" aria-hidden="true">
-              <div class="harbor-sun"></div><div class="harbor-headland"></div>
-              <img class="harbor-waves" src="./assets/simple-waves.png" width="800" height="234" alt="">
-              <img class="harbor-ship" src="./assets/theseus-logo.png" width="512" height="512" alt="">
-            </div>
-            <figcaption><span>The Ship of Theseus</span><button id="replay-sailing" type="button">Replay sailing</button></figcaption>
-          </figure>
         </section>
 
         <section id="ai-view" class="ai-view" aria-labelledby="ai-title">
@@ -94,6 +105,10 @@
           </form>
         </section>
         <div id="ai-result" class="ai-result" hidden></div>
+        <section class="home-ship" aria-labelledby="home-ship-title">
+          <div class="home-ship-heading"><h2 id="home-ship-title">Explore the ship</h2><p>Choose a part to visit that section.</p></div>
+          <div data-ship-mount></div>
+        </section>
       </div>
 
       <div id="home-view">
@@ -237,6 +252,7 @@
 
       <section id="guide-view" class="guide-view" hidden aria-live="off"></section>
     </main>
+      </div>
       <div class="ad-slot" aria-hidden="true"><img src="./assets/blank-banner.png" width="160" height="600" alt=""></div>
     </div>
 

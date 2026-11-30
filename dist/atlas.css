@@ -46,64 +46,7 @@ body[data-view="home"], body[data-view="ai"] { background: var(--atlas-paper); }
 .atlas-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .atlas-hero-note { font-size: .84rem; color: var(--market-muted); margin: 18px 0 0; }
 .atlas-hero-note strong { color: var(--market-ink); }
-.harbor { margin: 0; min-width: 0; }
-.harbor-scene {
-  aspect-ratio: 4 / 3;
-  min-height: 270px;
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 12px;
-  background: #174d55;
-  border: 1px solid #194b53;
-}
-.harbor-sun {
-  position: absolute;
-  right: 15%;
-  top: 12%;
-  width: 25%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #efc186;
-}
-.harbor-headland {
-  position: absolute;
-  left: 0;
-  width: 39%;
-  bottom: 39%;
-  height: 18%;
-  background: #0e323a;
-  clip-path: polygon(0 23%, 19% 21%, 32% 37%, 50% 53%, 67% 77%, 86% 91%, 100% 100%, 0 100%);
-}
-.harbor-waves {
-  position: absolute;
-  width: 100%;
-  height: 42%;
-  object-fit: cover;
-  object-position: center 55%;
-  bottom: 0;
-  left: 0;
-  opacity: .8;
-}
-.harbor-ship {
-  position: absolute;
-  left: 52%;
-  bottom: 27%;
-  width: 24%;
-  height: auto;
-  mix-blend-mode: screen;
-  transform: scale(.83) rotate(-1deg);
-  transform-origin: center 76%;
-}
-.is-sailing .harbor-ship { animation: harbor-sail 4.4s cubic-bezier(.23,.61,.4,.96) both; }
-@keyframes harbor-sail {
-  0% { left: 5%; bottom: 6%; transform: scale(1.4) rotate(-9deg); }
-  26% { left: 22%; bottom: 11%; transform: scale(1.19) rotate(5deg); }
-  55% { left: 39%; bottom: 22%; transform: scale(1.03) rotate(-4deg); }
-  74% { left: 47%; bottom: 24%; transform: scale(.92) rotate(3deg); }
-  100% { left: 52%; bottom: 27%; transform: scale(.83) rotate(-1deg); }
-}
-.harbor figcaption, .atlas-drawing figcaption {
+.atlas-drawing figcaption {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -112,21 +55,7 @@ body[data-view="home"], body[data-view="ai"] { background: var(--atlas-paper); }
   font-size: .81rem;
   margin-top: 6px;
 }
-.harbor figcaption button {
-  min-height: 44px;
-  background: none;
-  border: 0;
-  color: var(--market-soft-ink);
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: .18em;
-}
-html[data-reduce-motion="true"] #replay-sailing { display: none; }
-html[data-reduce-motion="true"] .harbor-ship { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  #replay-sailing { display: none; }
-  .harbor-ship { animation: none !important; }
-}
+
 .home-guides { padding-block: 25px 35px; border-top: 1px solid var(--atlas-border); }
 .home-guides-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .home-guides h2, .atlas-story h2, .assistant-heading h1 { font: 600 clamp(1.9rem, 4vw, 3.5rem)/1.05 Fraunces, Georgia, serif; letter-spacing: -.048em; margin: 0; }
@@ -219,7 +148,6 @@ body[data-view="guides"] :is(.atlas-hero, .home-guides, .atlas-story) { display:
 @media (max-width: 710px) {
   .atlas-hero, .atlas-story { grid-template-columns: minmax(0, 1fr); }
   .atlas-hero h1 { font-size: clamp(2.9rem, 10.5vw, 4.9rem); }
-  .harbor-scene { min-height: 0; aspect-ratio: 5 / 3; }
   .atlas-story { margin-block-end: 34px; }
   .atlas-story-copy { grid-row: 1; }
 }
