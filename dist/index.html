@@ -5,15 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b4144">
     <meta name="description" content="Theseus is a free repair atlas with practical guides, trusted videos, and links to find the right parts.">
-    <title>Theseus — keep the story, fix the thing</title>
+    <title>Theseus — The repair atlas</title>
+    <link rel="icon" href="./assets/theseus-logo.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css">
-    <link rel="stylesheet" href="./refinements.css">
+    <link rel="stylesheet" href="./styles.css?v=harbor">
+    <link rel="stylesheet" href="./refinements.css?v=harbor">
     <link rel="stylesheet" href="./workspace.css?v=guide-photos">
     <link rel="stylesheet" href="./workbench.css?v=parts-agent">
-    <script type="module" src="./app.js?v=parts-agent"></script>
+    <link rel="stylesheet" href="./atlas.css?v=harbor">
+    <script type="module" src="./app.js?v=harbor"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
@@ -21,7 +23,7 @@
     <header class="site-header">
       <div class="header-inner shell">
         <a class="brand" href="#home" aria-label="Theseus home">
-          <svg class="brand-mark" viewBox="0 0 46 46" fill="none" aria-hidden="true"><path d="M5 24c4-12 12-18 21-17 8 0 14 5 15 13 1 8-5 15-14 17-8 2-15-3-15-10 0-6 4-10 10-10 5 0 8 3 8 7 0 3-2 5-5 5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 39h38" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
+          <img class="brand-mark" src="./assets/theseus-logo.png" width="46" height="46" alt="">
           <span>theseus<span class="brand-period">.</span></span>
         </a>
         <form class="header-search" id="header-search" role="search">
@@ -35,7 +37,7 @@
           <a href="#guides">Guides</a>
           <a href="#my-guides">My Guides</a>
           <a class="parts-agent-nav" href="#parts-tools">Parts Agent</a>
-          <a href="#ai">AI guide maker</a>
+          <a href="#ai">Repair Assistant</a>
           <a id="saved-nav" class="saved-nav" href="#saved"><span aria-hidden="true">♡</span> Saved <span id="saved-count" class="saved-count" hidden>0</span></a>
           <a class="settings-nav" href="#settings">Settings</a>
         </nav>
@@ -46,16 +48,30 @@
       <div class="ad-slot" aria-hidden="true"><img src="./assets/blank-banner.png" width="160" height="600" alt=""></div>
     <main id="main" tabindex="-1">
       <div id="home-view">
-        <section class="hero shell" aria-labelledby="hero-title">
-          <div class="hero-copy">
-            <span class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> The repair atlas</span>
-            <h1 id="hero-title">Keep the story.<br><em>Fix the thing.</em></h1>
-            <p>From screens to seams, find a clear path from “it’s broken” to “I fixed it.” Free guides, real videos, and a smarter way to find the right parts.</p>
-            <div class="hero-suggestions" aria-label="Popular repair searches"><span>Try a repair</span><button type="button" data-quick-search="bicycle">Flat tire</button><button type="button" data-quick-search="faucet">Dripping faucet</button><button type="button" data-quick-search="zipper">Broken zipper</button></div>
-            <a class="button hero-parts-cta" href="#parts-tools">Request a spare part or 3D file</a>
+        <section class="atlas-hero shell" aria-labelledby="hero-title">
+          <div class="atlas-hero-copy">
+            <p class="atlas-eyebrow">THE REPAIR ATLAS</p>
+            <h1 id="hero-title">A good thing<br>is worth <em>fixing.</em></h1>
+            <p>Patch the jacket. Quiet the bike. Find the little part that keeps the whole thing working.</p>
+            <div class="atlas-actions">
+              <a class="button button-primary" href="#guides">Browse repair guides</a>
+              <a class="button button-secondary" href="#ai">Get help with a repair</a>
+            </div>
+            <p class="atlas-hero-note"><strong id="home-guide-count"></strong> across bikes, clothing, electronics, and home repairs.</p>
           </div>
-          <div class="hero-art" role="img" aria-label="A patched jacket, bicycle tire, laptop, faucet, and repaired cup beside a small ship"></div>
-          <div class="hero-corner" aria-hidden="true">REPAIR IS A WAY FORWARD <span>✳</span></div>
+          <figure class="harbor">
+            <div class="harbor-scene" id="harbor-scene" aria-hidden="true">
+              <div class="harbor-sun"></div><div class="harbor-headland"></div>
+              <img class="harbor-waves" src="./assets/simple-waves.png" width="800" height="234" alt="">
+              <img class="harbor-ship" src="./assets/theseus-logo.png" width="512" height="512" alt="">
+            </div>
+            <figcaption><span>The Ship of Theseus</span><button id="replay-sailing" type="button">Replay sailing</button></figcaption>
+          </figure>
+        </section>
+
+        <section class="home-guides shell" aria-labelledby="home-guides-title">
+          <div class="home-guides-head"><div><h2 id="home-guides-title">Repairs you can do today</h2><p>Start with the tools you already have.</p></div><a href="#guides">See all guides</a></div>
+          <div id="home-guide-list" class="home-guide-list"></div>
         </section>
 
         <section class="catalog-section" id="catalog" aria-labelledby="catalog-title">
@@ -84,23 +100,30 @@
           </div>
         </section>
 
-        <section class="method-section shell" id="method" aria-labelledby="method-title"><div class="method-art" aria-hidden="true"><div class="method-circle circle-one"></div><div class="method-circle circle-two"></div><div class="method-stitch"></div><span>↝</span></div><div class="method-copy"><span class="section-kicker">A BETTER FIRST STEP</span><h2 id="method-title">Make the repair<br><em>less mysterious.</em></h2><p>Theseus brings the decision, the steps, the video, and the parts search into one calm place. The final details still come from the maker’s instructions or the linked expert guide.</p><ul><li><span>01</span> Know what you’re getting into</li><li><span>02</span> Gather the right tools and parts</li><li><span>03</span> Follow a repair path you can trust</li></ul></div></section>
+        <section class="atlas-story shell" id="method" aria-labelledby="method-title">
+          <figure class="atlas-drawing"><img src="./assets/greek-trireme.jpg" width="522" height="254" loading="lazy" alt="Ink drawing of an ancient Greek trireme under sail"><figcaption>Greek trireme drawing by F. Mitchell, U.S. Military Academy</figcaption></figure>
+          <div class="atlas-story-copy"><h2 id="method-title">Why Theseus?</h2><p>In the old thought experiment, the Athenians keep Theseus’s ship afloat by replacing one plank at a time. At what point is it a different ship?</p><p>We built Theseus for the first plank: the little fix that lets you keep a thing a bit longer.</p>
+            <a class="atlas-text-link" href="#parts-tools">Find a spare part or preview a 3D file</a>
+          </div>
+        </section>
       </div>
 
       <section id="ai-view" class="ai-view" hidden aria-labelledby="ai-title">
         <div class="shell ai-shell">
-          <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="#home">Home</a><span aria-hidden="true">/</span><span aria-current="page">AI guide maker</span></nav>
-          <div class="ai-intro"><span class="section-kicker">WHEN THE ATLAS DOESN'T HAVE YOUR FIX</span><h1 id="ai-title" tabindex="-1">Make a starting guide for your repair.</h1><p>Tell Theseus what you have and what happened. Gemini can draft a cautious path to investigate, with tools, safety checks, and searches for parts and videos.</p><div class="ai-disclosure">AI drafts can be wrong. Check the exact model and manufacturer instructions before opening, wiring, or ordering anything.</div></div>
-          <div class="ai-layout"><form id="ai-form" class="ai-form">
-            <div class="ai-form-head"><h2>Describe the fix</h2><p>The more specific you are, the more useful the guide can be.</p></div>
+          <div class="assistant-heading"><div><h1 id="ai-title" tabindex="-1">Repair Assistant</h1><p>Describe what broke. Start with matching guides or ask for a draft when Gemini is available.</p></div><span class="assistant-mode" id="ai-mode" role="status">Checking availability</span></div>
+          <div class="ai-layout assistant-layout"><form id="ai-form" class="ai-form">
+            <div class="ai-form-head"><h2>What needs fixing?</h2></div>
+            <div class="assistant-examples" aria-label="Example repairs"><button type="button" data-ai-example="chain">Noisy bike chain</button><button type="button" data-ai-example="zipper">Broken zipper pull</button><button type="button" data-ai-example="faucet">Uneven faucet stream</button></div>
             <div class="ai-field"><label for="ai-item">What item are you repairing? <span>Required</span></label><input id="ai-item" name="item" required maxlength="100" placeholder="e.g. a desk lamp"></div>
             <div class="ai-field"><label for="ai-model">Brand or model <span>Optional</span></label><input id="ai-model" name="model" maxlength="100" placeholder="Check the label on the item"></div>
             <div class="ai-field"><label for="ai-problem">What is going wrong? <span>Required</span></label><textarea id="ai-problem" name="problem" required maxlength="700" rows="4" placeholder="What changed, what have you tried, and what do you see or hear?"></textarea></div>
             <div class="ai-form-two"><div class="ai-field"><label for="ai-experience">Your experience</label><select id="ai-experience" name="experience"><option>Beginner</option><option>Intermediate</option><option>Experienced</option></select></div><div class="ai-field"><label for="ai-tools">Tools on hand <span>Optional</span></label><input id="ai-tools" name="tools" maxlength="200" placeholder="e.g. screwdriver, multimeter"></div></div>
             <div class="ai-field"><label for="ai-notes">Anything else to account for? <span>Optional</span></label><input id="ai-notes" name="notes" maxlength="200" placeholder="e.g. rented home, limited mobility"></div>
-            <button id="ai-submit" class="button button-primary" type="submit">Create my starting guide</button><p class="ai-privacy">Your description is sent to Google's Gemini API to create the draft. Theseus does not save it in an account.</p><p id="ai-status" class="ai-status" role="status" aria-live="polite"></p>
-          </form><aside class="ai-explainer"><div class="ai-explainer-mark" aria-hidden="true">✳</div><h2>What you'll get</h2><ul><li>A safety check before any repair step</li><li>A short diagnosis and clear ordered steps</li><li>Tools and possible parts to verify</li><li>Search links for parts, videos, and expert guides</li></ul><p>No exact product listing or video is invented. Search results may still need checking.</p><a href="#guides">Browse human-curated guides instead</a></aside></div>
-          <div id="ai-result" class="ai-result" hidden aria-live="off"></div>
+            <button id="ai-submit" class="button button-primary" type="submit">Find a starting point</button><p class="ai-privacy" id="ai-privacy"></p><p id="ai-status" class="ai-status" role="status"></p>
+          </form><div class="assistant-output">
+            <aside id="ai-welcome" class="ai-explainer"><h2>Start with the model number</h2><p>Check the label or manual for the exact model. Two items that look alike can use different parts.</p><p>Use the assistant to narrow down the problem. Before taking anything apart, compare advice with the manufacturer’s instructions.</p><a href="#guides">Browse the repair library</a></aside>
+            <div id="ai-result" class="ai-result" hidden></div>
+          </div></div>
         </div>
       </section>
 

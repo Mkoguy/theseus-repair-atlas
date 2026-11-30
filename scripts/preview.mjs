@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../dist/', import.meta.url))
 const mobilePreview = new URL('./mobile-preview.html', import.meta.url)
 const host = '127.0.0.1'
 const port = Number(process.env.THESEUS_PREVIEW_PORT || 4178)
-const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' }
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' }
 
 function openInBrowser(url) {
   const options = { stdio: 'ignore', windowsHide: true }
@@ -24,7 +24,7 @@ function openInBrowser(url) {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://' + host + ':' + port)
-    if (url.pathname === '/api/guides' || url.pathname.startsWith('/api/parts/')) {
+    if (url.pathname === '/api/guides' || url.pathname === '/api/guides/status' || url.pathname.startsWith('/api/parts/')) {
       const body = req.method === 'POST' ? Readable.toWeb(req) : undefined
       const request = new Request(url, { method: req.method, body, duplex: 'half', headers: req.headers })
       const response = await worker.fetch(request, { ...process.env, THESEUS_LOCAL_PREVIEW: true })

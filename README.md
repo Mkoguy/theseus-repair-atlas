@@ -16,16 +16,22 @@ Edit the application files under `dist`. The public deployment packages that fol
 - `dist/index.html` — page structure, accessible navigation, search, filters, and guide containers.
 - `dist/styles.css` — the responsive visual system: Aegean blue, clay, cream, repair seams, and large type.
 - `dist/app.js` — search, filtering, saved guides, guide views, video playback, and local step progress.
-- `dist/guides.js` — the curated guide data. Add new repair paths here.
+- `dist/guides.js` and `dist/extra-guides.js` — the 32 repair guides and source links.
+- `dist/ai.js` and `dist/guide-search.js` — the Repair Assistant and browser-based guide search.
 - `dist/my-guides.js` — the personal guide library, reader, and editor.
 - `dist/model-viewer.js` and `dist/mesh-geometry.js` — the local STL and OBJ geometry preview.
 - `dist/parts-tools.js` — the manufacturer request draft.
 - `dist/workspace.css` — the personal guide screens, dark mode, and desktop banner slots.
-- `dist/assets/repair-still-life.png` — original hero artwork.
 
 ## Content and safety
 
-The eight starter guides are short original overviews, each linked to a detailed expert source. Electronics repairs are explicitly model-specific. Parts buttons open searches, not guaranteed compatible listings; visitors should check the exact model and seller. Videos are credited to their creators and embedded only after a visitor presses Play.
+Guides are short original overviews with links to the manufacturer or published repair instructions. Electronics repairs that require an exact model name it up front. Parts buttons open searches, so visitors should check fit and seller information before ordering. Videos are credited to their creators and embedded only after a visitor presses Play.
+
+## Homepage artwork
+
+- `dist/assets/theseus-logo.png` — the supplied Theseus ship-and-wrench artwork. The same image appears in the harbor animation.
+- `dist/assets/simple-waves.png` — [Simple Waves](https://openclipart.org/detail/230630/simple-waves) by j4p4n, [CC0 via Openclipart](https://openclipart.org/share).
+- `dist/assets/greek-trireme.jpg` — [Trireme](https://commons.wikimedia.org/wiki/File:Trireme.jpg) by F. Mitchell, U.S. Military Academy. The archive lists it as public domain in the United States.
 
 Saved guides, personal guides, step progress, and settings live in the visitor's browser storage. Personal guides stay on that browser and can be lost if its site data is cleared. Guide maker requests go to Gemini when the host has configured `GEMINI_API_KEY` as a server secret. External video, source, font, and parts sites have their own policies.
 

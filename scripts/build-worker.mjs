@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const staticRoot = fileURLToPath(new URL('../dist/', import.meta.url))
 const out = new URL('../dist/server/index.js', import.meta.url)
 const worker = await readFile(new URL('../worker/site-worker.js', import.meta.url), 'utf8')
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' }
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' }
 const assets = {}
 async function collect(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -15,7 +15,7 @@ async function collect(directory) {
     if (entry.isDirectory()) { await collect(file); continue }
     const path = '/' + relative(staticRoot, file).split(sep).join('/')
     const type = types[extname(file)] || 'application/octet-stream'
-    const binary = type === 'image/png'
+    const binary = type === 'image/png' || type === 'image/jpeg'
     const body = await readFile(file)
     assets[path] = { type, base64: binary, body: binary ? body.toString('base64') : body.toString('utf8') }
   }

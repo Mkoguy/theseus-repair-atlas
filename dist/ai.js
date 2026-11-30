@@ -1,62 +1,140 @@
-// The AI assistant only sends the form fields the visitor chooses to provide.
-// The Gemini key never appears here; /api/guides runs on the site's server.
-export function initAiGuide({ escapeHtml }) {
-  const form = document.getElementById('ai-form')
-  const status = document.getElementById('ai-status')
-  const result = document.getElementById('ai-result')
-  const submit = document.getElementById('ai-submit')
-  const item = document.getElementById('ai-item')
-  const problem = document.getElementById('ai-problem')
-  let controller
+export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
+  const $ = id => document.getElementById(id)
+  const form = $('ai-form')
+  const status = $('ai-status')
+  const result = $('ai-result')
+  const submit = $('ai-submit')
+  const mode = $('ai-mode')
+  const privacy = $('ai-privacy')
+  const item = $('ai-item')
+  const problem = $('ai-problem')
+  let availability
+  let activeDraft
 
-  const list = values => `<ul>${values.map(value => `<li>${escapeHtml(value)}</li>`).join('')}</ul>`
-  const searchLink = (label, base, query) => `<a href="${base}${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer">${label}</a>`
+  const examples = {
+    chain: ['Bicycle chain', 'The chain makes noise and feels dry when I pedal.'],
+    zipper: ['Jacket zipper', 'The pull tab broke off. The teeth still close.'],
+    faucet: ['Faucet aerator', 'The stream comes out unevenly and the screen looks clogged.']
+  }
+  const list = values => '<ul>' + values.map(value => '<li>' + text(value) + '</li>').join('') + '</ul>'
 
-  function render(guide, details) {
-    const query = `${details.item} ${details.model} ${details.problem}`.trim().slice(0, 180)
+  function open() {
+    if (!availability) {
+      availability = fetch('/api/guides/status', { cache: 'no-store' })
+        .then(response => response.ok ? response.json() : { configured: false })
+        .catch(() => ({ configured: false }))
+        .then(({ configured }) => {
+          mode.textContent = configured ? 'Gemini available' : 'Guide library mode'
+          submit.textContent = configured ? 'Draft a repair guide' : 'Find matching guides'
+          privacy.textContent = configured
+            ? 'Your repair details are sent to Gemini when you request a draft.'
+            : 'Search runs in this browser. AI drafting is unavailable.'
+          return Boolean(configured)
+        })
+    }
+    return availability
+  }
+
+  function researchLinks(details) {
+    const product = (details.item + ' ' + details.model).trim()
+    const query = (product + ' ' + details.problem).slice(0, 180)
+    return '<div class="ai-searches"><strong>Keep researching</strong><div>' +
+      '<a href="https://www.ifixit.com/Search?query=' + encodeURIComponent(query) + '" target="_blank" rel="noopener noreferrer">Search iFixit</a>' +
+      '<a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(product + ' repair') + '" target="_blank" rel="noopener noreferrer">Find repair videos</a>' +
+      '<a href="#parts-tools">Ask about spare parts</a></div></div>'
+  }
+
+  function relatedMarkup(matches) {
+    if (!matches.length) return '<p>No close match in the library. Try the exact model number or one of the search links.</p>'
+    return '<ul class="assistant-match-list">' + matches.map(guide =>
+      '<li><a href="#guide/' + encodeURIComponent(guide.id) + '">' + text(guide.title) + '</a>' +
+      '<p>' + text(guide.summary) + ' · ' + guide.minutes + ' min</p></li>'
+    ).join('') + '</ul>'
+  }
+
+  function showResult(markup) {
+    $('ai-welcome').hidden = true
     result.hidden = false
-    result.innerHTML = `<div class="ai-result-head"><div><span class="ai-draft-label">AI DRAFT · VERIFY BEFORE REPAIRING</span><h2 id="ai-result-title" tabindex="-1">${escapeHtml(guide.title)}</h2><p>${escapeHtml(guide.overview)}</p></div><button class="button button-secondary" type="button" id="ai-print">Print draft</button></div>
-      <div class="ai-warning"><strong>Stop and check safety</strong><p>${escapeHtml(guide.safety)}</p></div>
-      <div class="ai-result-grid"><section class="ai-result-panel"><h3>First checks</h3>${list(guide.firstChecks)}</section><section class="ai-result-panel"><h3>Tools to gather</h3>${list(guide.tools)}</section></div>
-      <section class="ai-result-panel"><h3>Suggested steps</h3><ol class="ai-steps">${guide.steps.map((step, index) => `<li><span>${index + 1}</span><div><strong>${escapeHtml(step.title)}</strong><p>${escapeHtml(step.detail)}</p></div></li>`).join('')}</ol></section>
-      <div class="ai-result-grid"><section class="ai-result-panel"><h3>Possible parts or materials</h3>${list(guide.parts)}<p>These are possibilities, not confirmed matches. Check the model and measurements.</p></section><section class="ai-result-panel"><h3>How to check your result</h3>${list(guide.verification)}<h3>When to get help</h3><p>${escapeHtml(guide.escalation)}</p></section></div>
-      <div class="ai-searches"><strong>Research this exact item</strong><div>${searchLink('Find an expert guide', 'https://www.ifixit.com/Search?query=', query)}${searchLink('Compare possible parts', 'https://www.ebay.com/sch/i.html?_nkw=', `${details.item} ${details.model} repair parts`)}${searchLink('Search repair videos', 'https://www.youtube.com/results?search_query=', `${query} repair tutorial`)}</div><p>These links search other sites. They are not verified sources or exact matches.</p></div>
-      <p class="ai-afterword">Need a more specific draft? Add the exact model, what you observed, or the tools you own above, then choose “Update starting guide.”</p>`
-    submit.textContent = 'Update starting guide'
-    document.getElementById('ai-result-title').focus()
+    result.innerHTML = markup
+    $('ai-result-title').focus()
+  }
+
+  function showMatches(matches, details) {
+    activeDraft = undefined
+    showResult('<div class="ai-result-panel"><h2 id="ai-result-title" tabindex="-1">Library matches</h2>' +
+      relatedMarkup(matches) + '</div>' + researchLinks(details))
+  }
+
+  function showDraft(guide, details, matches) {
+    activeDraft = {
+      title: guide.title, summary: guide.overview.slice(0, 500), safety: guide.safety,
+      tools: guide.tools, parts: guide.parts, steps: guide.steps.map(step => step.detail),
+      stepTitles: guide.steps.map(step => step.title), category: matches[0]?.category || 'Other'
+    }
+    showResult(
+      '<div class="ai-result-head"><span class="ai-draft-label">AI draft from Gemini</span><h2 id="ai-result-title" tabindex="-1">' +
+      text(guide.title) + '</h2><p>' + text(guide.overview) + '</p><button class="button button-primary" type="button" id="ai-edit">Edit in My Guides</button></div>' +
+      '<div class="ai-warning"><strong>Check before you start</strong><p>' + text(guide.safety) + '</p></div>' +
+      '<div class="ai-result-grid"><section class="ai-result-panel"><h3>First checks</h3>' + list(guide.firstChecks) +
+      '<h3>Tools</h3>' + list(guide.tools) + '</section></div>' +
+      '<section class="ai-result-panel"><h3>Suggested steps</h3><ol class="ai-steps">' + guide.steps.map((step, index) =>
+        '<li><span>' + (index + 1) + '</span><div><strong>' + text(step.title) + '</strong><p>' + text(step.detail) + '</p></div></li>'
+      ).join('') + '</ol></section>' +
+      '<div class="ai-result-grid"><section class="ai-result-panel"><h3>Possible parts</h3>' + list(guide.parts) +
+      '<h3>Check the result</h3>' + list(guide.verification) + '<h3>When to get help</h3><p>' + text(guide.escalation) + '</p></section>' +
+      (matches.length ? '<section class="ai-result-panel"><h3>Related guides</h3>' + relatedMarkup(matches) + '</section>' : '') +
+      '</div>' + researchLinks(details)
+    )
   }
 
   form.addEventListener('submit', async event => {
     event.preventDefault()
-    if (!form.reportValidity()) return
-    controller?.abort()
-    controller = new AbortController()
-    const details = Object.fromEntries(new FormData(form).entries())
+    if (!form.reportValidity() || submit.disabled) return
     submit.disabled = true
-    submit.textContent = 'Building your guide…'
-    status.textContent = 'Thinking through the fault and safety checks. This may take a moment.'
+    const details = Object.fromEntries(new FormData(form).entries())
+    const matches = findGuides([details.item, details.model, details.problem].join(' '), { partial: true }).slice(0, 4)
+    const configured = await open()
+    if (!configured) {
+      showMatches(matches, details)
+      status.textContent = matches.length ? 'Showing repair guides from the library.' : 'Search complete.'
+      submit.disabled = false
+      return
+    }
+    submit.textContent = 'Drafting…'
+    status.textContent = 'Checking the fault and preparing a draft.'
     try {
       const response = await fetch('/api/guides', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(details), signal: controller.signal
+        body: JSON.stringify(details), signal: AbortSignal.timeout(30_000)
       })
-      const payload = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(payload.message || 'The guide maker is unavailable right now. Try again later.')
-      render(payload.guide, details)
-      status.textContent = 'Your draft is ready. Review its safety check before following any step.'
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.message || 'The draft could not be made.')
+      showDraft(payload.guide, details, matches)
+      status.textContent = 'Draft ready. Compare it with the instructions for your exact model.'
     } catch (error) {
-      if (error.name !== 'AbortError') status.textContent = error.message === 'Failed to fetch'
-        ? 'The guide maker needs the hosted site and a configured Gemini key. The WebStorm file preview cannot generate a guide.'
-        : error.message
+      showMatches(matches, details)
+      status.textContent = error.message || 'AI drafting is unavailable. Showing library results.'
     } finally {
       submit.disabled = false
-      if (submit.textContent === 'Building your guide…') submit.textContent = 'Create my starting guide'
+      submit.textContent = 'Draft a repair guide'
     }
   })
 
-  result.addEventListener('click', event => { if (event.target.id === 'ai-print') window.print() })
-  document.getElementById('generate-guide').addEventListener('click', () => {
-    item.value = ''
-    problem.value = document.getElementById('header-query').value.trim()
+  form.addEventListener('click', event => {
+    const example = examples[event.target.closest('[data-ai-example]')?.dataset.aiExample]
+    if (!example) return
+    item.value = example[0]
+    $('ai-model').value = ''
+    problem.value = example[1]
+    problem.focus()
   })
+  result.addEventListener('click', event => {
+    if (event.target.id === 'ai-edit' && activeDraft) editDraft(activeDraft)
+  })
+  $('generate-guide').addEventListener('click', () => {
+    item.value = ''
+    problem.value = $('header-query').value.trim()
+  })
+
+  return { open }
 }

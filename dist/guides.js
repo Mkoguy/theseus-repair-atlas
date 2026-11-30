@@ -1,6 +1,8 @@
 1// The starter atlas is deliberately curated. Model-specific electronics repairs
 // point readers to the exact-device source instead of pretending one procedure
 // fits every product. Add new guides here without changing the UI code.
+import { extraGuides, workshopGuides } from './extra-guides.js'
+
 export const guides = [
   {
     id: 'bicycle-flat', title: 'Patch a bicycle inner tube', category: 'Bikes', action: 'Patch',
@@ -150,7 +152,9 @@ export const guides = [
     ],
     source: { label: 'iFixit phone repair hub', url: 'https://www.ifixit.com/Device/Phone' },
     video: { label: 'Example: iPhone 15 Pro screen repair', provider: 'YouTube', id: 'eLco5qP4LOM', url: 'https://www.youtube.com/watch?v=eLco5qP4LOM' }
-  }
+  },
+  ...extraGuides,
+  ...workshopGuides
 ]
 
 export const categories = ['All', 'Electronics', 'Home', 'Clothing', 'Bikes']

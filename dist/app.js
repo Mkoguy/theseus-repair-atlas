@@ -1,8 +1,10 @@
-import { guides, categories } from './guides.js?v=stars'
-import { initAiGuide } from './ai.js'
-import { createPersonalGuides } from './my-guides.js?v=document-editor'
+import { guides, categories } from './guides.js?v=harbor'
+import { initAiGuide } from './ai.js?v=harbor'
+import { createPersonalGuides } from './my-guides.js?v=harbor'
 import { difficultyMarkup } from './guide-difficulty.js'
 import { initPartsTools } from './parts-tools.js?v=outreach'
+import { buildGuideSearch } from './guide-search.js'
+import { initHarbor } from './harbor.js'
 
 const $ = selector => document.querySelector(selector)
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
@@ -12,6 +14,7 @@ const state = { query: '', category: 'All', action: 'All', level: 'All', videoOn
 const actions = ['All', 'Repair', 'Replace', 'Patch']
 const levels = ['All', ...[...new Set(guides.map(guide => guide.difficulty))].sort((a, b) => a - b)]
 const guideById = new Map(guides.map(guide => [guide.id, guide]))
+const findGuides = buildGuideSearch(guides)
 const preferenceDefaults = {
   textSize: '100', palette: 'original', highContrast: false, darkMode: false,
   spaciousReading: false, calmLayout: false, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -84,19 +87,17 @@ function renderFilters() {
 }
 
 function filteredGuides() {
-  const term = state.query.toLowerCase()
-  const result = guides.filter(guide => {
+  const result = findGuides(state.query).filter(guide => {
     if (state.category !== 'All' && guide.category !== state.category) return false
     if (state.action !== 'All' && guide.action !== state.action) return false
     if (state.level !== 'All' && guide.difficulty !== state.level) return false
     if (state.videoOnly && !guide.video) return false
     if (state.savedOnly && !saved.has(guide.id)) return false
-    if (!term) return true
-    return [guide.title, guide.summary, guide.category, guide.action, guide.intro, ...guide.parts].join(' ').toLowerCase().includes(term)
+    return true
   })
   if (state.sort === 'quickest') result.sort((a, b) => a.minutes - b.minutes)
   else if (state.sort === 'az') result.sort((a, b) => a.title.localeCompare(b.title))
-  else result.sort((a, b) => Number(b.featured) - Number(a.featured) || a.title.localeCompare(b.title))
+  else if (!state.query) result.sort((a, b) => Number(b.featured) - Number(a.featured) || a.title.localeCompare(b.title))
   return result
 }
 
@@ -180,7 +181,8 @@ function route() {
   if (hash === 'ai') {
     $('#home-view').hidden = true
     $('#guide-view').hidden = true
-    document.title = 'AI guide maker — Theseus'
+    document.title = 'Repair Assistant — Theseus'
+    assistant.open()
     window.scrollTo({ top: 0, behavior: 'instant' })
     $('#ai-title').focus()
     return
@@ -202,7 +204,8 @@ function route() {
   } else {
     $('#guide-view').hidden = true
     $('#home-view').hidden = false
-    document.title = 'Theseus — keep the story, fix the thing'
+    document.title = 'Theseus — The repair atlas'
+    if (view === 'home') playHarborIntro()
     if (view === 'browse' || view === 'guides') window.scrollTo({ top: 0, behavior: 'instant' })
     else if (hash === 'method') requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView())
     else if (hash === 'home' || !hash) window.scrollTo({ top: 0, behavior: 'instant' })
@@ -319,7 +322,24 @@ $('#guide-categories').innerHTML = categories.map(name =>
 ).join('')
 renderCatalog()
 applyPreferences()
-initAiGuide({ escapeHtml })
+const playHarborIntro = initHarbor()
+$('#home-guide-count').textContent = guides.length + ' free guides'
+for (const id of ['clean-bike-chain', 'hand-sewn-denim-patch', 'loose-cabinet-knob', 'clean-computer-keyboard']) {
+  const guide = guideById.get(id)
+  const link = document.createElement('a')
+  link.className = 'home-guide'
+  link.href = '#guide/' + id
+  link.innerHTML = '<span>' + escapeHtml(guide.category) + ' · ' + guide.minutes + ' min</span><strong>' + escapeHtml(guide.title) + '</strong>'
+  $('#home-guide-list').append(link)
+}
+const assistant = initAiGuide({
+  escapeHtml,
+  findGuides,
+  editDraft: draft => {
+    personalGuides.stageDraft(draft)
+    location.hash = 'my-guides/new'
+  }
+})
 const partsTools = initPartsTools()
 window.addEventListener('hashchange', route)
 route()

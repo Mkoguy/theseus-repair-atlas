@@ -30,6 +30,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
   let pendingMessage = ''
   let library = []
   let editor
+  let stagedDraft
   let pageVersion = 0
   let articleModels = []
   let activeViewer
@@ -277,7 +278,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
   }
 
   function showEditor(guide) {
-    const title = guide ? 'Edit guide' : 'Create a guide'
+    const title = guide?.id ? 'Edit guide' : 'Create a guide'
     document.title = title + ' — Theseus'
     const field = (label, name, max, multiline = false) => {
       const value = text(guide?.[name] || '')
@@ -285,7 +286,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
         ? '<textarea name="' + name + '" rows="3" maxlength="' + max + '">' + value + '</textarea>'
         : '<input name="' + name + '" maxlength="' + max + '" value="' + value + '" required>') + '</label>'
     }
-    content.innerHTML = (guide ? '<a class="personal-back" href="' + text(guideLink(guide.id)) + '">Back to guide</a>' : back) +
+    content.innerHTML = (guide?.id ? '<a class="personal-back" href="' + text(guideLink(guide.id)) + '">Back to guide</a>' : back) +
       '<div class="personal-heading">' + heading(title) + '</div>' +
       '<div class="doc-toolbar" role="toolbar" aria-label="Guide editing tools">' +
       '<button class="button button-secondary" type="button" data-doc-mode="edit" aria-pressed="true">Edit</button>' +
@@ -344,7 +345,8 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
     const version = pageVersion
     const [, id, action] = hash.split('/')
     if (id === 'new' && !action) {
-      showEditor()
+      showEditor(stagedDraft)
+      stagedDraft = undefined
     } else {
       content.innerHTML = '<div class="personal-heading">' + heading('My Guides') + '</div><p role="status">Loading guides…</p>'
       try {
@@ -625,6 +627,6 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
     }
   })
 
-  return { open, close }
+  return { open, close, stageDraft: draft => { stagedDraft = draft } }
 }
 
