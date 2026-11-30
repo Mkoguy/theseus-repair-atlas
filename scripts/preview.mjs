@@ -6,6 +6,12 @@ import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import worker from '../worker/site-worker.js'
 
+try {
+  process.loadEnvFile(new URL('../.env.local', import.meta.url))
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error
+}
+
 const root = fileURLToPath(new URL('../dist/', import.meta.url))
 const mobilePreview = new URL('./mobile-preview.html', import.meta.url)
 const host = '127.0.0.1'

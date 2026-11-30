@@ -11,6 +11,16 @@ Theseus is a free, public repair atlas. Visitors can browse repair guides, track
 
 Edit the application files under `dist`. The public deployment packages that folder. The mobile frame is available only from the local preview server.
 
+## Photo Repair Assistant
+
+Take or upload one photo and write a short description. Gemini reports visible clues, what it can't confirm, and safe first steps. When Gemini is unavailable, Theseus suggests curated guides using the description.
+
+1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey). Choose an eligible free-tier project to try the app without enabling billing.
+2. For WebStorm, create the Git-ignored `.env.local` file in the project root and add `GEMINI_API_KEY=your_key_here`. Restart **Theseus Desktop and Mobile**.
+3. For the hosted site, add `GEMINI_API_KEY` to its production runtime environment as a secret and redeploy.
+
+The worker sends the repair instructions with each request. If you want to edit them, change `repairInstructions` in `worker/site-worker.js`. Optional `GEMINI_MODEL` overrides the default model, `gemini-3.8-flash`.
+
 ## Where things live
 
 - `dist/index.html` — page structure, accessible navigation, search, filters, and guide containers.
@@ -22,6 +32,7 @@ Edit the application files under `dist`. The public deployment packages that fol
 - `dist/model-viewer.js` and `dist/mesh-geometry.js` — the local STL and OBJ geometry preview.
 - `dist/parts-tools.js` — the manufacturer request draft.
 - `dist/workspace.css` — the personal guide screens, dark mode, and desktop banner slots.
+- `.openai/hosting.json` — site hosting configuration.
 
 ## Content and safety
 
@@ -33,7 +44,7 @@ Guides are short original overviews with links to the manufacturer or published 
 - `dist/assets/simple-waves.png` — [Simple Waves](https://openclipart.org/detail/230630/simple-waves) by j4p4n, [CC0 via Openclipart](https://openclipart.org/share).
 - `dist/assets/greek-trireme.jpg` — [Trireme](https://commons.wikimedia.org/wiki/File:Trireme.jpg) by F. Mitchell, U.S. Military Academy. The archive lists it as public domain in the United States.
 
-Saved guides, personal guides, step progress, and settings live in the visitor's browser storage. Personal guides stay on that browser and can be lost if its site data is cleared. Guide maker requests go to Gemini when the host has configured `GEMINI_API_KEY` as a server secret. External video, source, font, and parts sites have their own policies.
+Saved guides, personal guides, step progress, and settings live in the visitor's browser storage. Personal guides stay on that browser and can be lost if its site data is cleared. The assistant sends the resized photo and description to Gemini only when the visitor asks for analysis. External video, source, font, and parts sites have their own policies.
 
 The 3D viewer opens STL and OBJ files locally. The Spare Parts Agent shows verified manufacturer contact routes and prepares an editable request. Visitors can open an addressed message in their email app or copy it into an official support form.
 

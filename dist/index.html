@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-dark-mode="true">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,7 +15,8 @@
     <link rel="stylesheet" href="./workspace.css?v=guide-photos">
     <link rel="stylesheet" href="./workbench.css?v=parts-agent">
     <link rel="stylesheet" href="./atlas.css?v=harbor">
-    <script type="module" src="./app.js?v=harbor"></script>
+    <link rel="stylesheet" href="./modern.css?v=photo">
+    <script type="module" src="./app.js?v=photo"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
@@ -32,14 +33,16 @@
           <input id="header-query" type="search" placeholder="What needs fixing?" autocomplete="off">
           <button type="submit">Search</button>
         </form>
+        <nav class="header-utilities" aria-label="Personal tools">
+          <a id="saved-nav" class="saved-nav" href="#saved"><span aria-hidden="true">♡</span> Saved <span id="saved-count" class="saved-count" hidden>0</span></a>
+          <a class="settings-nav" href="#settings">Settings</a>
+        </nav>
         <nav class="header-actions" aria-label="Main navigation">
           <a href="#browse">Find a fix</a>
           <a href="#guides">Guides</a>
           <a href="#my-guides">My Guides</a>
-          <a class="parts-agent-nav" href="#parts-tools">Parts Agent</a>
+          <a href="#parts-tools">Parts Agent</a>
           <a href="#ai">Repair Assistant</a>
-          <a id="saved-nav" class="saved-nav" href="#saved"><span aria-hidden="true">♡</span> Saved <span id="saved-count" class="saved-count" hidden>0</span></a>
-          <a class="settings-nav" href="#settings">Settings</a>
         </nav>
       </div>
     </header>
@@ -47,17 +50,14 @@
     <div class="site-layout">
       <div class="ad-slot" aria-hidden="true"><img src="./assets/blank-banner.png" width="160" height="600" alt=""></div>
     <main id="main" tabindex="-1">
-      <div id="home-view">
-        <section class="atlas-hero shell" aria-labelledby="hero-title">
+      <div id="start-view" class="start-view shell" hidden>
+        <section class="atlas-hero" aria-labelledby="hero-title">
           <div class="atlas-hero-copy">
-            <p class="atlas-eyebrow">THE REPAIR ATLAS</p>
-            <h1 id="hero-title">A good thing<br>is worth <em>fixing.</em></h1>
-            <p>Patch the jacket. Quiet the bike. Find the little part that keeps the whole thing working.</p>
+            <h1 id="hero-title">Start with a photo.</h1>
+            <p class="hero-summary">Show what broke and describe the problem. Theseus helps you find a safe first step.</p>
             <div class="atlas-actions">
-              <a class="button button-primary" href="#guides">Browse repair guides</a>
-              <a class="button button-secondary" href="#ai">Get help with a repair</a>
+              <a class="atlas-text-link" href="#guides">Browse repair guides</a>
             </div>
-            <p class="atlas-hero-note"><strong id="home-guide-count"></strong> across bikes, clothing, electronics, and home repairs.</p>
           </div>
           <figure class="harbor">
             <div class="harbor-scene" id="harbor-scene" aria-hidden="true">
@@ -69,32 +69,68 @@
           </figure>
         </section>
 
+        <section id="ai-view" class="ai-view" aria-labelledby="ai-title">
+          <div class="assistant-heading">
+            <h2 id="ai-title" tabindex="-1">Repair Assistant</h2>
+          </div>
+          <form id="ai-form" class="ai-form">
+            <div class="ai-field">
+              <label for="ai-photo">Photo</label>
+              <input id="ai-photo" name="photo" type="file" accept="image/*" aria-describedby="photo-help">
+              <p class="field-help" id="photo-help">Take a photo or choose one that shows the damage clearly.</p>
+              <div class="photo-preview" id="ai-photo-preview" hidden>
+                <img id="ai-photo-image" alt="Preview of your repair photo">
+                <button class="button button-secondary" id="ai-photo-remove" type="button">Remove photo</button>
+              </div>
+              <p class="ai-status" id="ai-photo-status" role="status"></p>
+            </div>
+            <div class="ai-field">
+              <label for="ai-problem">What’s wrong?</label>
+              <textarea id="ai-problem" name="problem" required minlength="8" maxlength="700" rows="3" placeholder="My jacket zipper closes, but the pull tab snapped off."></textarea>
+            </div>
+            <button id="ai-submit" class="button button-primary" type="submit" disabled>Checking availability…</button>
+            <p class="ai-privacy" id="ai-privacy"></p>
+            <p id="ai-status" class="ai-status" role="status"></p>
+          </form>
+        </section>
+        <div id="ai-result" class="ai-result" hidden></div>
+      </div>
+
+      <div id="home-view">
         <section class="home-guides shell" aria-labelledby="home-guides-title">
-          <div class="home-guides-head"><div><h2 id="home-guides-title">Repairs you can do today</h2><p>Start with the tools you already have.</p></div><a href="#guides">See all guides</a></div>
+          <div class="home-guides-head"><h2 id="home-guides-title">Repairs you can do today</h2><a href="#guides">All <span id="home-guide-count"></span></a></div>
           <div id="home-guide-list" class="home-guide-list"></div>
         </section>
 
         <section class="catalog-section" id="catalog" aria-labelledby="catalog-title">
           <div class="shell">
-            <div class="catalog-intro"><div><span class="section-kicker browse-only">FIND A FIX</span><span class="section-kicker guides-only">THE REPAIR LIBRARY</span><h1 id="catalog-title"><span class="browse-only">Find your route</span><span class="guides-only">Repair guides</span><span class="heading-period">.</span></h1><p class="browse-only">Search for what broke. Narrow the results before opening the guides.</p><p class="guides-only">Clear steps, useful videos, and a parts path for each fix.</p></div><div class="catalog-stamp" aria-hidden="true">LEARN<br>REPAIR<br>REPEAT</div></div>
-            <form id="browse-search" class="browse-search" role="search"><label for="browse-query">What needs fixing?</label><div><input id="browse-query" type="search" placeholder="Search an object or problem, like “zipper”" autocomplete="off"><button type="submit">Search repairs</button></div></form>
+            <div class="catalog-intro">
+              <div><h1 id="catalog-title" tabindex="-1"><span class="browse-only">Find a fix</span><span class="guides-only" id="library-title">Repair guides</span></h1>
+              <p class="browse-only">Search by item or symptom, then narrow the results.</p></div>
+            </div>
+            <form id="browse-search" class="browse-search" role="search">
+              <label for="browse-query">What needs fixing?</label>
+              <div><input id="browse-query" type="search" placeholder="Try “loose cabinet knob”" autocomplete="off"><button type="submit">Search</button></div>
+            </form>
             <div class="catalog-layout">
-              <aside class="filter-panel" aria-label="Guide filters">
-                <div class="filter-head"><strong>Refine the atlas</strong><button id="clear-filters" type="button">Clear all</button></div>
-                <fieldset><legend>Category</legend><div class="filter-options" id="category-filters"></div></fieldset>
-                <fieldset><legend>Type of fix</legend><div class="filter-options" id="action-filters"></div></fieldset>
-                <fieldset><legend>Difficulty</legend><div class="filter-options" id="level-filters"></div></fieldset>
-                <label class="filter-check video-filter"><input id="video-filter" type="checkbox"><span>Video guide available</span></label>
-              </aside>
-              <div class="browse-summary"><div><span class="browse-summary-kicker">YOUR REPAIR ROUTE</span><h2 id="browse-summary-title">8 guides ready to explore</h2><p>Use the filters to find a good starting point. You can change them whenever you want.</p></div><a id="show-guides" class="button button-primary" href="#guides">View matching guides</a></div>
+              <section class="filter-panel" aria-labelledby="filters-title">
+                <div class="filter-head"><h2 id="filters-title">Refine results</h2><button id="clear-filters" type="button">Clear all</button></div>
+                <div class="filter-fields">
+                  <label for="category-filters">Category<select id="category-filters" data-filter="category"></select></label>
+                  <label for="action-filters">Type of fix<select id="action-filters" data-filter="action"></select></label>
+                  <label for="level-filters">Difficulty<select id="level-filters" data-filter="level"></select></label>
+                </div>
+                <label class="filter-check video-filter"><input id="video-filter" type="checkbox"><span>Video guides only</span></label>
+              </section>
+              <div class="browse-summary"><p id="browse-summary-title" role="status"></p><a id="show-guides" class="button button-primary" href="#guides">View guides</a></div>
               <div class="catalog-main">
                 <div class="guide-categories" role="group" aria-label="Guide categories" id="guide-categories"></div>
-                <div class="result-toolbar"><div><strong id="result-title">All guides</strong><span id="result-count" role="status" aria-live="polite"></span></div><label for="sort-select">Sort by <select id="sort-select"><option value="featured">Featured</option><option value="quickest">Quickest first</option><option value="az">A to Z</option></select></label></div>
+                <div class="result-toolbar"><div><strong id="result-title" tabindex="-1"></strong><span id="result-count" role="status"></span></div><label for="sort-select">Sort <select id="sort-select"><option value="featured">Recommended</option><option value="quickest">Quickest first</option><option value="az">A to Z</option></select></label></div>
                 <div class="active-filters" id="active-filters" aria-live="polite"></div>
                 <div class="guide-grid" id="guide-grid"></div>
                 <div class="empty-state" id="empty-saved" hidden><h3>No saved guides yet</h3><p>Select the heart on a guide to find it here later.</p></div>
                 <div class="wider-search" id="wider-search"><div><strong>Still looking for your exact fix?</strong><p>Search a wider repair library for a specific model or object.</p></div><a id="wider-search-link" href="https://www.ifixit.com/" target="_blank" rel="noopener noreferrer">Search more repair guides</a></div>
-                <div class="empty-state" id="empty-state" hidden><div class="empty-symbol" aria-hidden="true">⌁</div><h3>No exact match yet.</h3><p>We’re growing the atlas. Add the exact item and fault to make an AI starting guide.</p><div class="empty-actions"><a id="generate-guide" class="button button-primary" href="#ai">Create an AI starting guide</a><a id="external-search" class="button button-secondary" href="https://www.ifixit.com/" target="_blank" rel="noopener noreferrer">Search iFixit</a><button id="empty-reset" class="button button-secondary" type="button">See all guides</button></div></div>
+                <div class="empty-state" id="empty-state" hidden><h3>No matching guides</h3><p>Try another search or describe the issue to the Repair Assistant.</p><div class="empty-actions"><a id="generate-guide" class="button button-primary" href="#ai">Open Repair Assistant</a><a id="external-search" class="button button-secondary" href="https://www.ifixit.com/" target="_blank" rel="noopener noreferrer">Search iFixit</a><button id="empty-reset" class="button button-secondary" type="button">Reset filters</button></div></div>
               </div>
             </div>
           </div>
@@ -107,25 +143,6 @@
           </div>
         </section>
       </div>
-
-      <section id="ai-view" class="ai-view" hidden aria-labelledby="ai-title">
-        <div class="shell ai-shell">
-          <div class="assistant-heading"><div><h1 id="ai-title" tabindex="-1">Repair Assistant</h1><p>Describe what broke. Start with matching guides or ask for a draft when Gemini is available.</p></div><span class="assistant-mode" id="ai-mode" role="status">Checking availability</span></div>
-          <div class="ai-layout assistant-layout"><form id="ai-form" class="ai-form">
-            <div class="ai-form-head"><h2>What needs fixing?</h2></div>
-            <div class="assistant-examples" aria-label="Example repairs"><button type="button" data-ai-example="chain">Noisy bike chain</button><button type="button" data-ai-example="zipper">Broken zipper pull</button><button type="button" data-ai-example="faucet">Uneven faucet stream</button></div>
-            <div class="ai-field"><label for="ai-item">What item are you repairing? <span>Required</span></label><input id="ai-item" name="item" required maxlength="100" placeholder="e.g. a desk lamp"></div>
-            <div class="ai-field"><label for="ai-model">Brand or model <span>Optional</span></label><input id="ai-model" name="model" maxlength="100" placeholder="Check the label on the item"></div>
-            <div class="ai-field"><label for="ai-problem">What is going wrong? <span>Required</span></label><textarea id="ai-problem" name="problem" required maxlength="700" rows="4" placeholder="What changed, what have you tried, and what do you see or hear?"></textarea></div>
-            <div class="ai-form-two"><div class="ai-field"><label for="ai-experience">Your experience</label><select id="ai-experience" name="experience"><option>Beginner</option><option>Intermediate</option><option>Experienced</option></select></div><div class="ai-field"><label for="ai-tools">Tools on hand <span>Optional</span></label><input id="ai-tools" name="tools" maxlength="200" placeholder="e.g. screwdriver, multimeter"></div></div>
-            <div class="ai-field"><label for="ai-notes">Anything else to account for? <span>Optional</span></label><input id="ai-notes" name="notes" maxlength="200" placeholder="e.g. rented home, limited mobility"></div>
-            <button id="ai-submit" class="button button-primary" type="submit">Find a starting point</button><p class="ai-privacy" id="ai-privacy"></p><p id="ai-status" class="ai-status" role="status"></p>
-          </form><div class="assistant-output">
-            <aside id="ai-welcome" class="ai-explainer"><h2>Start with the model number</h2><p>Check the label or manual for the exact model. Two items that look alike can use different parts.</p><p>Use the assistant to narrow down the problem. Before taking anything apart, compare advice with the manufacturer’s instructions.</p><a href="#guides">Browse the repair library</a></aside>
-            <div id="ai-result" class="ai-result" hidden></div>
-          </div></div>
-        </div>
-      </section>
 
       <section id="my-guides-view" class="my-guides-view" hidden aria-labelledby="my-guides-title">
         <div class="shell" id="my-guides-content"></div>
@@ -201,7 +218,11 @@
             <div class="settings-controls">
               <section class="settings-panel" aria-labelledby="appearance-title">
                 <div class="settings-panel-heading"><span class="settings-icon" aria-hidden="true">◐</span><div><h2 id="appearance-title">Appearance</h2></div></div>
-                <label class="setting-row setting-toggle"><span><strong>Dark mode</strong><span>Use a dark background across the site.</span></span><input type="checkbox" data-setting="darkMode" role="switch"></label>
+                <label class="setting-row setting-toggle"><span><strong>Light mode</strong><span>Use a brighter background across the site.</span></span><input type="checkbox" id="light-mode" role="switch"></label>
+                <details class="theme-note">
+                  <summary aria-label="Why Theseus starts in dark mode">!</summary>
+                  <p>Theseus starts in dark mode to keep the screen less bright. Switch to light mode whenever it’s easier to read.</p>
+                </details>
               </section>
               <section class="settings-panel" aria-labelledby="presets-title"><div class="settings-panel-heading"><span class="settings-icon" aria-hidden="true">✦</span><div><h2 id="presets-title">Start with a preset</h2><p>You can still change every option below.</p></div></div><div class="preset-grid"><button type="button" data-preset="default"><strong>Original</strong><span>The full Theseus look</span></button><button type="button" data-preset="low-vision"><strong>Easier to see</strong><span>Larger text and stronger contrast</span></button><button type="button" data-preset="calm"><strong>Calm focus</strong><span>More space and less movement</span></button></div></section>
               <section class="settings-panel" aria-labelledby="vision-title"><div class="settings-panel-heading"><span class="settings-icon" aria-hidden="true">◉</span><div><h2 id="vision-title">Sight and color</h2><p>The meaning of buttons and labels never depends on color alone.</p></div></div><div class="setting-row"><label for="setting-text-size"><strong>Text size</strong><span>Enlarge words and controls without browser setup.</span></label><select id="setting-text-size" data-setting="textSize"><option value="100">Standard · 100%</option><option value="125">Larger · 125%</option><option value="150">Extra large · 150%</option><option value="200">Maximum · 200%</option></select></div><label class="setting-row setting-toggle"><span><strong>High contrast</strong><span>Make text, borders, and buttons stand out more.</span></span><input type="checkbox" data-setting="highContrast" role="switch"></label><fieldset class="palette-field"><legend>Color palette</legend><p>Try alternate colors if some hues are hard to tell apart.</p><div class="palette-grid"><label><input type="radio" name="palette" value="original" data-setting="palette"><span class="palette-swatch swatch-original" aria-hidden="true"></span><strong>Original</strong><small>Aegean teal and clay</small></label><label><input type="radio" name="palette" value="blue-amber" data-setting="palette"><span class="palette-swatch swatch-blue-amber" aria-hidden="true"></span><strong>Blue &amp; amber</strong><small>For red–green confusion</small></label><label><input type="radio" name="palette" value="coral-charcoal" data-setting="palette"><span class="palette-swatch swatch-coral-charcoal" aria-hidden="true"></span><strong>Coral &amp; charcoal</strong><small>For blue–yellow confusion</small></label><label><input type="radio" name="palette" value="monochrome" data-setting="palette"><span class="palette-swatch swatch-monochrome" aria-hidden="true"></span><strong>Monochrome</strong><small>Shape and words first</small></label></div></fieldset></section>

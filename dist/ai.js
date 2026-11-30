@@ -1,21 +1,89 @@
+import { prepareGuidePhoto } from './guide-photos.js?v=photo'
+
 export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
   const $ = id => document.getElementById(id)
   const form = $('ai-form')
   const status = $('ai-status')
   const result = $('ai-result')
   const submit = $('ai-submit')
-  const mode = $('ai-mode')
   const privacy = $('ai-privacy')
-  const item = $('ai-item')
+  const photo = $('ai-photo')
+  const photoStatus = $('ai-photo-status')
+  const preview = $('ai-photo-preview')
+  const previewImage = $('ai-photo-image')
   const problem = $('ai-problem')
   let availability
   let activeDraft
+  let preparedPhoto
+  let previewUrl
+  let photoRevision = 0
+  let processing = false
+  let submitting = false
+  let configured = false
 
-  const examples = {
-    chain: ['Bicycle chain', 'The chain makes noise and feels dry when I pedal.'],
-    zipper: ['Jacket zipper', 'The pull tab broke off. The teeth still close.'],
-    faucet: ['Faucet aerator', 'The stream comes out unevenly and the screen looks clogged.']
+  function updateSubmit() {
+    submit.disabled = processing || submitting
+    submit.textContent = submitting ? 'Analyzing…' : configured ? 'Analyze repair' : 'Find related guides'
   }
+
+  function resetPhoto() {
+    preparedPhoto = undefined
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    previewUrl = undefined
+    previewImage.removeAttribute('src')
+    photo.setCustomValidity('')
+    preview.hidden = true
+  }
+
+  photo.addEventListener('change', async () => {
+    const revision = ++photoRevision
+    resetPhoto()
+    photoStatus.textContent = ''
+    const file = photo.files[0]
+    if (!file) return
+    processing = true
+    updateSubmit()
+    photoStatus.textContent = 'Preparing photo…'
+    try {
+      const { blob } = await prepareGuidePhoto(file, { side: 1200, type: 'image/jpeg', quality: 0.78 })
+      if (revision !== photoRevision) return
+      if (blob.size > 675_000) throw new Error('Choose a smaller photo or crop it closer to the damage.')
+      preparedPhoto = blob
+      previewUrl = URL.createObjectURL(blob)
+      previewImage.src = previewUrl
+      preview.hidden = false
+      photoStatus.textContent = 'Photo ready.'
+    } catch (error) {
+      if (revision !== photoRevision) return
+      photo.value = ''
+      photoStatus.textContent = error.name === 'Error' ? error.message : 'This photo could not be opened. Try a JPEG or PNG.'
+    } finally {
+      if (revision === photoRevision) {
+        processing = false
+        updateSubmit()
+      }
+    }
+  })
+
+  $('ai-photo-remove').addEventListener('click', () => {
+    ++photoRevision
+    processing = false
+    resetPhoto()
+    photo.value = ''
+    photoStatus.textContent = 'Photo removed.'
+    updateSubmit()
+    photo.focus()
+  })
+
+  function encodePhoto(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve({ mimeType: blob.type, data: reader.result.split(',')[1] })
+      reader.onerror = () => reject(new Error('This photo could not be opened. Please choose it again.'))
+      reader.readAsDataURL(blob)
+    })
+  }
+
   const list = values => '<ul>' + values.map(value => '<li>' + text(value) + '</li>').join('') + '</ul>'
 
   function open() {
@@ -23,25 +91,23 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
       availability = fetch('/api/guides/status', { cache: 'no-store' })
         .then(response => response.ok ? response.json() : { configured: false })
         .catch(() => ({ configured: false }))
-        .then(({ configured }) => {
-          mode.textContent = configured ? 'Gemini available' : 'Guide library mode'
-          submit.textContent = configured ? 'Draft a repair guide' : 'Find matching guides'
+        .then(settings => {
+          configured = Boolean(settings.configured)
+          photo.required = configured
           privacy.textContent = configured
-            ? 'Your repair details are sent to Gemini when you request a draft.'
-            : 'Search runs in this browser. AI drafting is unavailable.'
-          return Boolean(configured)
+            ? 'Your photo and description go to Google Gemini when you select Analyze repair.'
+            : 'Photo analysis is unavailable. You can search guides with your description.'
+          updateSubmit()
+          return configured
         })
     }
     return availability
   }
 
-  function researchLinks(details) {
-    const product = (details.item + ' ' + details.model).trim()
-    const query = (product + ' ' + details.problem).slice(0, 180)
-    return '<div class="ai-searches"><strong>Keep researching</strong><div>' +
-      '<a href="https://www.ifixit.com/Search?query=' + encodeURIComponent(query) + '" target="_blank" rel="noopener noreferrer">Search iFixit</a>' +
-      '<a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(product + ' repair') + '" target="_blank" rel="noopener noreferrer">Find repair videos</a>' +
-      '<a href="#parts-tools">Ask about spare parts</a></div></div>'
+  function researchLinks(description) {
+    return '<div class="ai-searches"><strong>More repair resources</strong><div>' +
+      '<a href="https://www.ifixit.com/Search?query=' + encodeURIComponent(description) + '" target="_blank" rel="noopener noreferrer">Search iFixit</a>' +
+      '<a href="#parts-tools">Find spare parts</a></div></div>'
   }
 
   function relatedMarkup(matches) {
@@ -53,7 +119,6 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
   }
 
   function showResult(markup) {
-    $('ai-welcome').hidden = true
     result.hidden = false
     result.innerHTML = markup
     $('ai-result-title').focus()
@@ -72,8 +137,10 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
       stepTitles: guide.steps.map(step => step.title), category: matches[0]?.category || 'Other'
     }
     showResult(
-      '<div class="ai-result-head"><span class="ai-draft-label">AI draft from Gemini</span><h2 id="ai-result-title" tabindex="-1">' +
+      '<div class="ai-result-head"><span class="ai-draft-label">Photo analysis by Gemini</span><h2 id="ai-result-title" tabindex="-1">' +
       text(guide.title) + '</h2><p>' + text(guide.overview) + '</p><button class="button button-primary" type="button" id="ai-edit">Edit in My Guides</button></div>' +
+      '<section class="ai-result-panel"><h3>What’s visible</h3>' + list(guide.observations) +
+      '<h3>What’s uncertain</h3><p>' + text(guide.uncertainty) + '</p></section>' +
       '<div class="ai-warning"><strong>Check before you start</strong><p>' + text(guide.safety) + '</p></div>' +
       '<div class="ai-result-grid"><section class="ai-result-panel"><h3>First checks</h3>' + list(guide.firstChecks) +
       '<h3>Tools</h3>' + list(guide.tools) + '</section></div>' +
@@ -89,51 +156,55 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
 
   form.addEventListener('submit', async event => {
     event.preventDefault()
-    if (!form.reportValidity() || submit.disabled) return
-    submit.disabled = true
-    const details = Object.fromEntries(new FormData(form).entries())
-    const matches = findGuides([details.item, details.model, details.problem].join(' '), { partial: true }).slice(0, 4)
-    const configured = await open()
-    if (!configured) {
-      showMatches(matches, details)
-      status.textContent = matches.length ? 'Showing repair guides from the library.' : 'Search complete.'
-      submit.disabled = false
+    const description = problem.value.trim()
+    if (processing || submitting || !form.reportValidity()) return
+    if (description.length < 8) {
+      status.textContent = 'Describe the item and what went wrong.'
+      problem.focus()
       return
     }
-    submit.textContent = 'Drafting…'
-    status.textContent = 'Checking the fault and preparing a draft.'
+    if (!await open()) {
+      showMatches(findGuides(description, { partial: true }).slice(0, 4), description)
+      status.textContent = 'Showing guide suggestions based on your description.'
+      return
+    }
+    if (!preparedPhoto) {
+      photoStatus.textContent = 'Choose a photo so Gemini can see the problem.'
+      photo.focus()
+      return
+    }
+    const attachment = preparedPhoto
+    const matches = findGuides(description, { partial: true }).slice(0, 4)
+    submitting = true
+    updateSubmit()
+    status.textContent = 'Looking at your photo and description…'
     try {
       const response = await fetch('/api/guides', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(details), signal: AbortSignal.timeout(30_000)
+        body: JSON.stringify({ description, photo: await encodePhoto(attachment) }),
+        signal: AbortSignal.timeout(30_000)
       })
       const payload = await response.json()
-      if (!response.ok) throw new Error(payload.message || 'The draft could not be made.')
-      showDraft(payload.guide, details, matches)
-      status.textContent = 'Draft ready. Compare it with the instructions for your exact model.'
+      if (!response.ok) throw new Error(payload.message || 'The photo could not be analyzed.')
+      showDraft(payload.guide, description, matches)
+      status.textContent = 'Analysis ready. Check the instructions for your exact model before starting.'
     } catch (error) {
-      showMatches(matches, details)
-      status.textContent = error.message || 'AI drafting is unavailable. Showing library results.'
+      showMatches(matches, description)
+      status.textContent = error.name === 'TimeoutError'
+        ? 'The analysis took too long. Try again or browse the guides below.'
+        : error.message || 'Photo analysis is unavailable. Showing guide suggestions.'
     } finally {
-      submit.disabled = false
-      submit.textContent = 'Draft a repair guide'
+      submitting = false
+      updateSubmit()
     }
   })
 
-  form.addEventListener('click', event => {
-    const example = examples[event.target.closest('[data-ai-example]')?.dataset.aiExample]
-    if (!example) return
-    item.value = example[0]
-    $('ai-model').value = ''
-    problem.value = example[1]
-    problem.focus()
-  })
   result.addEventListener('click', event => {
     if (event.target.id === 'ai-edit' && activeDraft) editDraft(activeDraft)
   })
   $('generate-guide').addEventListener('click', () => {
-    item.value = ''
-    problem.value = $('header-query').value.trim()
+    const query = $('header-query').value.trim()
+    if (!problem.value && query) problem.value = query
   })
 
   return { open }

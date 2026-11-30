@@ -1,7 +1,7 @@
 import { guides, categories } from './guides.js?v=harbor'
-import { initAiGuide } from './ai.js?v=harbor'
+import { initAiGuide } from './ai.js?v=photo'
 import { createPersonalGuides } from './my-guides.js?v=harbor'
-import { difficultyMarkup } from './guide-difficulty.js'
+import { difficultyMarkup, difficultyStars } from './guide-difficulty.js'
 import { initPartsTools } from './parts-tools.js?v=outreach'
 import { buildGuideSearch } from './guide-search.js'
 import { initHarbor } from './harbor.js'
@@ -16,7 +16,7 @@ const levels = ['All', ...[...new Set(guides.map(guide => guide.difficulty))].so
 const guideById = new Map(guides.map(guide => [guide.id, guide]))
 const findGuides = buildGuideSearch(guides)
 const preferenceDefaults = {
-  textSize: '100', palette: 'original', highContrast: false, darkMode: false,
+  textSize: '100', palette: 'original', highContrast: false, darkMode: true,
   spaciousReading: false, calmLayout: false, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   largeControls: false
 }
@@ -38,6 +38,7 @@ function applyPreferences(message = '') {
   root.dataset.textSize = preferences.textSize
   root.dataset.palette = preferences.palette
   for (const key of ['darkMode', 'highContrast', 'spaciousReading', 'calmLayout', 'reduceMotion', 'largeControls']) root.dataset[key] = String(preferences[key])
+  $('#light-mode').checked = !preferences.darkMode
   document.querySelectorAll('[data-setting]').forEach(control => {
     const value = preferences[control.dataset.setting]
     if (control.type === 'checkbox') control.checked = value
@@ -51,6 +52,11 @@ function savePreferences(message = 'Your choices were saved on this browser.') {
   try { localStorage.setItem('theseus:preferences', JSON.stringify(preferences)) } catch { message = 'Your changes are active for this visit, but this browser could not save them.' }
   applyPreferences(message)
 }
+
+$('#light-mode').addEventListener('change', event => {
+  preferences.darkMode = !event.target.checked
+  savePreferences()
+})
 
 // These small drawings are original vector artwork. They keep the catalogue
 // recognizable without relying on third-party product photos or hotlinked media.
@@ -75,13 +81,9 @@ const personalGuides = createPersonalGuides({
 })
 
 function renderFilters() {
-  const create = (values, field, count) => values.map(value => {
-    const label = field === 'level' && value !== 'All' ? difficultyMarkup(value) : value
-    return `<label class="filter-check"><input type="radio" name="${field}" value="${value}" data-filter="${field}" ${state[field] === value ? 'checked' : ''}><span>${label}</span>${count && value !== 'All' ? `<small>${guides.filter(guide => guide.category === value).length}</small>` : ''}</label>`
-  }).join('')
-  $('#category-filters').innerHTML = create(categories, 'category', true)
-  $('#action-filters').innerHTML = create(actions, 'action', false)
-  $('#level-filters').innerHTML = create(levels, 'level', false)
+  $('#category-filters').value = state.category
+  $('#action-filters').value = state.action
+  $('#level-filters').value = String(state.level)
   $('#video-filter').checked = state.videoOnly
   $('#sort-select').value = state.sort
 }
@@ -103,7 +105,18 @@ function filteredGuides() {
 
 function card(guide) {
   const isSaved = saved.has(guide.id)
-  return `<article class="guide-card"><div class="card-art art-${guide.category}">${art(guide)}<span class="art-label">${escapeHtml(guide.category.toUpperCase())} / ${escapeHtml(guide.action.toUpperCase())}</span><button class="card-save" type="button" data-save="${guide.id}" aria-label="${isSaved ? 'Remove' : 'Save'} ${escapeHtml(guide.title)} ${isSaved ? 'from' : 'to'} saved guides" aria-pressed="${isSaved}">${isSaved ? '♥' : '♡'}</button></div><div class="card-body"><div class="card-topline"><span>${escapeHtml(guide.action)} guide</span>${guide.video ? '<span class="video-pill">◉ Video</span>' : ''}</div><h3>${escapeHtml(guide.title)}</h3><p>${escapeHtml(guide.summary)}</p><div class="card-meta"><span>◷ ${guide.minutes} min</span>${difficultyMarkup(guide.difficulty)}</div><div class="card-bottom"><span>${escapeHtml(guide.category)}</span><a class="open-guide" href="#guide/${guide.id}" aria-label="Open guide: ${escapeHtml(guide.title)}">Open guide</a></div></div></article>`
+  return `<article class="guide-card">
+    <div class="card-art art-${guide.category}">${art(guide)}</div>
+    <button class="card-save" type="button" data-save="${guide.id}"
+      aria-label="${isSaved ? 'Remove' : 'Save'} ${escapeHtml(guide.title)} ${isSaved ? 'from' : 'to'} saved guides"
+      aria-pressed="${isSaved}">${isSaved ? '♥' : '♡'}</button>
+    <div class="card-body">
+      <div class="card-topline"><span>${escapeHtml(guide.category)} · ${escapeHtml(guide.action)}</span>${guide.video ? '<span class="video-pill">Video</span>' : ''}</div>
+      <h3><a class="card-link" href="#guide/${guide.id}">${escapeHtml(guide.title)}</a></h3>
+      <p>${escapeHtml(guide.summary)}</p>
+      <div class="card-meta"><span>${guide.minutes} min</span>${difficultyMarkup(guide.difficulty)}</div>
+    </div>
+  </article>`
 }
 
 function renderCatalog() {
@@ -114,13 +127,17 @@ function renderCatalog() {
   $('#empty-saved').hidden = results.length !== 0 || !state.savedOnly
   $('#wider-search').hidden = results.length === 0 || state.savedOnly
   $('#guide-categories').hidden = state.savedOnly
-  $('#result-title').textContent = state.savedOnly ? 'Saved guides' : state.query ? `Results for “${state.query}”` : state.category !== 'All' ? state.category : 'All guides'
+  $('#library-title').textContent = state.savedOnly ? 'Saved guides' : 'Repair guides'
+  const filterTitle = state.query ? `Results for “${state.query}”` : state.category !== 'All' ? state.category : ''
+  $('#result-title').textContent = filterTitle
+  $('#result-title').hidden = !filterTitle
   $('#result-count').textContent = `${results.length} ${results.length === 1 ? 'guide' : 'guides'}`
-  $('#browse-summary-title').textContent = `${results.length} ${results.length === 1 ? 'guide' : 'guides'} ${state.query || state.category !== 'All' || state.action !== 'All' || state.level !== 'All' ? 'found' : 'ready to explore'}`
+  $('#browse-summary-title').textContent = `${results.length} ${results.length === 1 ? 'guide' : 'guides'} found`
+  $('#clear-filters').disabled = !state.query && state.category === 'All' && state.action === 'All' && state.level === 'All' && !state.videoOnly
   $('#saved-count').textContent = String(saved.size)
   $('#saved-count').hidden = saved.size === 0
   document.querySelectorAll('#guide-categories [data-category]').forEach(button => button.setAttribute('aria-pressed', String(state.category === button.dataset.category)))
-  $('#active-filters').innerHTML = [state.category !== 'All' && state.category, state.action !== 'All' && state.action, state.level !== 'All' && `Difficulty ${state.level}/5`, state.videoOnly && 'Video only', state.savedOnly && 'Saved'].filter(Boolean).map(label => `<span class="filter-chip">${escapeHtml(label)}</span>`).join('')
+  $('#active-filters').innerHTML = [state.action !== 'All' && state.action, state.level !== 'All' && `Difficulty ${state.level}/5`, state.videoOnly && 'Video only'].filter(Boolean).map(label => `<span class="filter-chip">${escapeHtml(label)}</span>`).join('')
   const searchUrl = state.query ? `https://www.ifixit.com/Search?query=${encodeURIComponent(state.query)}` : 'https://www.ifixit.com/'
   $('#external-search').href = searchUrl
   $('#wider-search-link').href = searchUrl
@@ -153,10 +170,11 @@ function route() {
   }
   document.body.dataset.view = view
   $('#settings-view').hidden = hash !== 'settings'
-  $('#ai-view').hidden = hash !== 'ai'
+  $('#start-view').hidden = view !== 'home' && view !== 'ai'
+  $('.atlas-hero').hidden = view !== 'home'
   $('#parts-tools-view').hidden = hash !== 'parts-tools'
   $('#my-guides-view').hidden = !myGuides
-  document.querySelectorAll('.header-actions a').forEach(link => {
+  document.querySelectorAll('.site-header nav a').forEach(link => {
     const active = link.getAttribute('href') === `#${hash === 'saved' ? 'saved' : view === 'guide' ? 'guides' : view}`
     if (active) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
@@ -205,7 +223,10 @@ function route() {
     $('#guide-view').hidden = true
     $('#home-view').hidden = false
     document.title = 'Theseus — The repair atlas'
-    if (view === 'home') playHarborIntro()
+    if (view === 'home') {
+      assistant.open()
+      playHarborIntro()
+    }
     if (view === 'browse' || view === 'guides') window.scrollTo({ top: 0, behavior: 'instant' })
     else if (hash === 'method') requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView())
     else if (hash === 'home' || !hash) window.scrollTo({ top: 0, behavior: 'instant' })
@@ -232,6 +253,12 @@ document.addEventListener('submit', event => {
   if (!['header-search', 'browse-search'].includes(event.target.id)) return
   event.preventDefault()
   search(event.target.querySelector('input[type="search"]').value)
+})
+
+$('#browse-query').addEventListener('input', event => {
+  state.query = event.target.value.trim()
+  $('#header-query').value = state.query
+  renderCatalog()
 })
 
 document.addEventListener('change', event => {
@@ -277,17 +304,19 @@ document.addEventListener('click', async event => {
   }
   if (target.id === 'reset-accessibility') { Object.assign(preferences, preferenceDefaults); savePreferences('Original settings restored.') }
   if (target.dataset.category) {
-    Object.assign(state, { category: target.dataset.category, query: '', action: 'All', level: 'All', videoOnly: false, savedOnly: false })
-    $('#header-query').value = ''; $('#browse-query').value = ''
-    renderCatalog(); location.hash = 'guides'; window.scrollTo({ top: 0, behavior: 'instant' })
+    state.category = target.dataset.category
+    renderCatalog()
   }
   if (target.dataset.save) {
     saved.has(target.dataset.save) ? saved.delete(target.dataset.save) : saved.add(target.dataset.save)
     persistSaved(); renderCatalog()
-    const guide = guideById.get(target.dataset.save)
-    if (!$('#guide-view').hidden && guide) {
-      renderGuide(guide)
-      $('#guide-view [data-save]').focus({ preventScroll: true })
+    const isSaved = saved.has(target.dataset.save)
+    if (!$('#guide-view').hidden) {
+      target.textContent = isSaved ? '♥ Saved' : '♡ Save guide'
+      target.setAttribute('aria-pressed', String(isSaved))
+    } else {
+      const button = $('#guide-grid [data-save="' + CSS.escape(target.dataset.save) + '"]')
+      ;(button || $('#catalog-title')).focus({ preventScroll: true })
     }
   }
   if (target.id === 'clear-filters') clearFilters()
@@ -318,8 +347,18 @@ document.addEventListener('keydown', event => {
 })
 
 $('#guide-categories').innerHTML = categories.map(name =>
-  `<button type="button" data-category="${escapeHtml(name)}">${name === 'All' ? 'All categories' : escapeHtml(name)}</button>`
+  `<button type="button" data-category="${escapeHtml(name)}">${name === 'All' ? 'All guides' : escapeHtml(name)}</button>`
 ).join('')
+for (const [id, values, allLabel] of [
+  ['category-filters', categories, 'All categories'],
+  ['action-filters', actions, 'All types'],
+  ['level-filters', levels, 'Any difficulty']
+]) {
+  for (const value of values) {
+    const label = value === 'All' ? allLabel : typeof value === 'number' ? `${difficultyStars(value)} ${value}/5` : value
+    document.getElementById(id).add(new Option(label, value))
+  }
+}
 renderCatalog()
 applyPreferences()
 const playHarborIntro = initHarbor()
@@ -329,7 +368,8 @@ for (const id of ['clean-bike-chain', 'hand-sewn-denim-patch', 'loose-cabinet-kn
   const link = document.createElement('a')
   link.className = 'home-guide'
   link.href = '#guide/' + id
-  link.innerHTML = '<span>' + escapeHtml(guide.category) + ' · ' + guide.minutes + ' min</span><strong>' + escapeHtml(guide.title) + '</strong>'
+  link.innerHTML = '<div class="home-guide-art art-' + guide.category + '">' + art(guide) +
+    '</div><div><span>' + escapeHtml(guide.category) + ' · ' + guide.minutes + ' min</span><strong>' + escapeHtml(guide.title) + '</strong></div>'
   $('#home-guide-list').append(link)
 }
 const assistant = initAiGuide({
