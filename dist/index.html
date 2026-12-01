@@ -16,8 +16,8 @@
     <link rel="stylesheet" href="./workbench.css?v=parts-agent">
     <link rel="stylesheet" href="./atlas.css?v=voyage">
     <link rel="stylesheet" href="./modern.css?v=voyage">
-    <link rel="stylesheet" href="./voyage.css?v=1">
-    <script type="module" src="./app.js?v=voyage"></script>
+    <link rel="stylesheet" href="./voyage.css?v=2">
+    <script type="module" src="./app.js?v=voyage2"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
@@ -59,20 +59,23 @@
         <button id="replay-sailing" class="sailing-control" type="button">Replay intro</button>
         <button id="enter-theseus" class="sailing-control sailing-enter" type="button">Enter Theseus</button>
       </div>
+      <section id="ship-panel" class="ship-panel" aria-labelledby="ship-panel-title" hidden>
+        <div class="ship-panel-bar">
+          <button id="back-to-ship" class="ship-panel-back" type="button">← Back to ship</button>
+          <h2 id="ship-panel-title"></h2>
+        </div>
+        <div id="ship-panel-scroll" class="ship-panel-scroll"></div>
+      </section>
     </dialog>
 
     <div class="site-layout">
       <div class="ad-slot" aria-hidden="true"><img src="./assets/blank-banner.png" width="160" height="600" alt=""></div>
-      <div class="site-voyage">
-      <aside id="ship-dock" class="ship-dock" aria-label="Ship navigation">
-        <div class="ship-dock-title"><h2>Ship map</h2><span id="ship-destination"></span></div>
-        <div data-ship-mount></div>
-      </aside>
+      <div class="site-voyage" id="site-content">
     <main id="main" tabindex="-1">
       <div id="start-view" class="start-view shell" hidden>
         <section class="atlas-hero" aria-labelledby="hero-title">
           <div class="atlas-hero-copy">
-            <h1 id="hero-title">Start with a photo.</h1>
+            <h1 id="hero-title" tabindex="-1">Start with a photo.</h1>
             <p class="hero-summary">Show what broke and describe the problem. Theseus helps you find a safe first step.</p>
             <div class="atlas-actions">
               <a class="atlas-text-link" href="#guides">Browse repair guides</a>

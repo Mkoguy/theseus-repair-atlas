@@ -13,7 +13,7 @@ Edit the application files under `dist`. The public deployment packages that fol
 
 ## Ship map
 
-The first homepage visit in a browsing session plays a short overhead sailing intro. Use **Skip intro** to enter immediately or **Ship map → Replay intro** to see it again. Reduced motion skips the intro and zoom. Each part of the ship links to a section, including the steering wheel for Guides and the mast wrench for Settings.
+The first homepage visit in a browsing session plays a short overhead sailing intro. Use **Skip intro** to enter immediately or **Ship map → Replay intro** to see it again. Selecting a part zooms the ship and opens the matching section in a right-side panel on desktop or a bottom sheet on phones. **Back to ship** closes the panel. The wheel opens Guides, the mast wrench opens Settings, and the harbor port opens Home. Reduced motion skips the intro and the transition animations.
 
 ## Photo Repair Assistant
 

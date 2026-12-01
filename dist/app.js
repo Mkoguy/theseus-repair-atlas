@@ -4,7 +4,7 @@ import { createPersonalGuides } from './my-guides.js?v=harbor'
 import { difficultyMarkup, difficultyStars } from './guide-difficulty.js'
 import { initPartsTools } from './parts-tools.js?v=outreach'
 import { buildGuideSearch } from './guide-search.js'
-import { initHarbor } from './harbor.js?v=voyage'
+import { initHarbor } from './harbor.js?v=voyage2'
 
 const $ = selector => document.querySelector(selector)
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])

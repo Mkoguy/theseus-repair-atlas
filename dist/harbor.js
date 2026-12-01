@@ -6,7 +6,8 @@ const parts = [
   { part: 'Mast wrench', destination: 'Settings', route: 'settings', x: 50, y: 47, side: 'right' },
   { part: 'Cargo crate', destination: 'Parts Agent', route: 'parts-tools', x: 37, y: 62, side: 'left' },
   { part: 'Locker', destination: 'Saved', route: 'saved', x: 63, y: 62, side: 'right' },
-  { part: 'Steering wheel', destination: 'Guides', route: 'guides', x: 50, y: 79, side: 'right' }
+  { part: 'Steering wheel', destination: 'Guides', route: 'guides', x: 50, y: 79, side: 'right' },
+  { part: 'Harbor port', destination: 'Home', label: 'Port', route: 'home', x: 83, y: 15, side: 'left' }
 ]
 
 function drawShip(id) {
@@ -22,6 +23,14 @@ function drawShip(id) {
         <path d="M210 41C176 71 146 115 141 153L135 268Q137 335 169 356Q210 375 251 356Q283 335 285 268L279 153C274 115 244 71 210 41Z"/>
       </clipPath>
     </defs>
+    <g class="ship-harbor">
+      <path d="M420 0H374Q363 12 361 31L367 57Q378 78 419 91Z" fill="#173f41" stroke="#54817b" stroke-width="2"/>
+      <path d="M420 0H384Q370 12 371 34L377 55Q390 74 420 78Z" fill="#416b60"/>
+      <path d="M420 0h-19l-13 23 8 25 24 8Z" fill="#567969"/>
+      <path d="M379 44l-40 9 6 24 38-9Z" fill="#ba9565" stroke="#5b4433" stroke-width="2"/>
+      <path d="M346 52l6 23m4-26 6 23m4-25 6 22m4-24 6 22" stroke="#78583d" stroke-opacity=".65"/>
+      <path d="M340 51v6m6 13v9m29-33v5" stroke="#e7c591" stroke-width="3" stroke-linecap="round"/>
+    </g>
     <g class="ship-wake" fill="none" stroke="#a7d9c9" stroke-linecap="round">
       <path d="M138 203C116 265 125 338 73 396M282 203C304 265 295 338 347 396" opacity=".38" stroke-width="2"/>
       <path d="M153 259Q146 330 133 351M267 259Q274 330 287 351M170 365Q158 389 149 401M250 365Q262 389 271 401" opacity=".68" stroke-width="4"/>
@@ -73,107 +82,151 @@ function renderMap(mount, index) {
   mount.innerHTML = `<nav class="ship-board" aria-label="Explore Theseus by ship part">
     <div class="ship-camera">
       ${drawShip(index)}
-      ${parts.map(({ part, destination, route, x, y, side }) => `<a
+      ${parts.map(({ part, destination, label = destination, route, x, y, side }) => `<a
         class="ship-port ship-port-${side}" href="#${route}" data-port="${route}" aria-label="${part}: ${destination}"
         style="--port-x:${x}%;--port-y:${y}%"
-      ><span class="ship-port-dot" aria-hidden="true"></span><span class="ship-port-label" aria-hidden="true">${destination}</span></a>`).join('')}
+      ><span class="ship-port-dot" aria-hidden="true"></span><span class="ship-port-label" aria-hidden="true">${label}</span></a>`).join('')}
     </div>
   </nav>`
 }
 
 export function initHarbor() {
-  const dialog = document.getElementById('sailing-dialog')
-  const title = document.getElementById('sailing-title')
-  const leave = document.getElementById('leave-sailing')
-  const enter = document.getElementById('enter-theseus')
-  const replay = document.getElementById('replay-sailing')
-  const openMap = document.getElementById('open-ship-map')
-  const destination = document.getElementById('ship-destination')
-  const main = document.getElementById('main')
+  const $ = id => document.getElementById(id)
+  const dialog = $('sailing-dialog')
+  const title = $('sailing-title')
+  const leave = $('leave-sailing')
+  const main = $('main')
+  const pageSlot = $('site-content')
+  const panel = $('ship-panel')
+  const panelTitle = $('ship-panel-title')
+  const panelScroll = $('ship-panel-scroll')
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const phone = matchMedia('(max-width: 760px)')
+  const partByRoute = new Map(parts.map(part => [part.route, part]))
+  const reduceMotion = () => motion.matches || document.documentElement.dataset.reduceMotion === 'true'
   let introTimer
-  let zoomTimer
-  let arrivalTimer
-  let zoomedBoard
-  let viaShip = false
-  let arriving = false
+  let revealTimer
+  let selected
+  let destinationOpen = false
   let focusAfterIntro = false
   let previousView
 
   document.querySelectorAll('[data-ship-mount]').forEach(renderMap)
-  const introBoard = dialog.querySelector('.ship-board')
-  const reduceMotion = () => motion.matches || document.documentElement.dataset.reduceMotion === 'true'
+  const board = dialog.querySelector('.ship-board')
 
-  function showDialog(intro) {
+  function focusPage() {
+    const heading = [...main.querySelectorAll('h1[tabindex], h2[tabindex]')].find(node => node.getClientRects().length)
+    ;(heading || main).focus({ preventScroll: true })
+  }
+
+  function closePanel() {
+    clearTimeout(revealTimer)
+    if (main.parentElement !== pageSlot) pageSlot.append(main)
+    panel.hidden = true
+    panel.removeAttribute('data-stage')
+    board.inert = false
+    board.classList.remove('is-zoomed')
+    destinationOpen = false
+    selected = undefined
+  }
+
+  function showDialog(intro = false) {
     clearTimeout(introTimer)
+    closePanel()
     if (!dialog.open) dialog.showModal()
     dialog.classList.remove('is-intro')
-    introBoard.inert = intro
     title.textContent = intro ? 'The Ship of Theseus' : 'Ship map'
-    leave.textContent = intro ? 'Skip intro' : 'Close map'
+    leave.textContent = intro ? 'Skip intro' : 'Exit ship map'
     leave.focus({ preventScroll: true })
-    if (intro) {
-      // Restart the assembly and sail together when the intro is replayed.
-      void dialog.offsetWidth
-      dialog.classList.add('is-intro')
-      introTimer = setTimeout(() => dialog.close(), 4200)
+    if (!intro) return
+    board.inert = true
+    // Force the animation to restart if Replay was used from the map.
+    void dialog.offsetWidth
+    dialog.classList.add('is-intro')
+    introTimer = setTimeout(() => dialog.close(), 4200)
+  }
+
+  function positionCamera() {
+    if (!selected) return
+    const view = dialog.getBoundingClientRect()
+    const map = board.getBoundingClientRect()
+    const narrow = phone.matches
+    const scale = narrow ? 2.1 : 2.25
+    const safeWidth = narrow ? view.width : view.width - panel.offsetWidth
+    const safeHeight = narrow ? view.height - panel.offsetHeight : view.height
+    const x = view.left + safeWidth / 2 - map.left - map.width * selected.x / 100 * scale
+    const y = view.top + (narrow ? (safeHeight + 56) / 2 : safeHeight / 2) - map.top - map.height * selected.y / 100 * scale
+    board.style.setProperty('--camera-transform', `translate(${x}px, ${y}px) scale(${scale})`)
+  }
+
+  function showDestination(part) {
+    const changePart = selected !== part
+    selected = part
+    panelTitle.textContent = part.destination
+    if (panel.hidden) {
+      panel.dataset.stage = 'zooming'
+      panel.hidden = false
+      panelScroll.append(main)
     }
-  }
-
-  function resetZoom() {
-    clearTimeout(zoomTimer)
-    zoomedBoard?.classList.remove('is-zooming')
-    zoomedBoard = undefined
-  }
-
-  function closeDialog() {
-    clearTimeout(introTimer)
-    resetZoom()
-    dialog.classList.remove('is-intro')
-    introBoard.inert = false
-    if (focusAfterIntro && !arriving) main.focus({ preventScroll: true })
-    focusAfterIntro = false
+    panelScroll.scrollTop = 0
+    board.inert = true
+    positionCamera()
+    board.classList.add('is-zoomed')
+    clearTimeout(revealTimer)
+    const reveal = () => {
+      if (!dialog.open || !destinationOpen) return
+      panel.dataset.stage = 'shown'
+      requestAnimationFrame(focusPage)
+    }
+    if (changePart && panel.dataset.stage === 'zooming' && !reduceMotion()) revealTimer = setTimeout(reveal, 440)
+    else reveal()
   }
 
   function sync(hash, view) {
     const current = hash === 'saved' ? 'saved' : view === 'guide' ? 'guides' : view
-    const activePart = parts.find(part => part.route === current)
-    destination.textContent = activePart ? activePart.destination : ''
+    const part = partByRoute.get(current)
     document.querySelectorAll('[data-port]').forEach(link => {
-      if (activePart && link.dataset.port === activePart.route) link.setAttribute('aria-current', 'page')
+      if (part && link.dataset.port === part.route) link.setAttribute('aria-current', 'page')
       else link.removeAttribute('aria-current')
     })
-    document.body.toggleAttribute('data-ship-navigation', viaShip && Boolean(activePart))
-    const focusDestination = arriving
-    const animateArrival = focusDestination || (previousView && previousView !== view)
-    previousView = view
-    arriving = false
-    if (animateArrival && !reduceMotion()) {
-      clearTimeout(arrivalTimer)
-      main.classList.remove('voyage-arriving')
-      void main.offsetWidth
-      main.classList.add('voyage-arriving')
-      arrivalTimer = setTimeout(() => main.classList.remove('voyage-arriving'), 520)
+    if (destinationOpen && dialog.open && part) {
+      showDestination(part)
+    } else if (!dialog.open && previousView && previousView !== view && !reduceMotion()) {
+      main.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' })
     }
-    if (focusDestination) requestAnimationFrame(() => {
-      const headings = [...main.querySelectorAll('h1[tabindex], h2[tabindex]')]
-      const heading = headings.find(node => node.getClientRects().length)
-      ;(heading || main).focus({ preventScroll: true })
-    })
+    previousView = view
   }
 
-  openMap.addEventListener('click', () => showDialog(false))
+  function backToMap() {
+    const active = selected && board.querySelector(`[data-port="${selected.route}"]`)
+    closePanel()
+    ;(active || leave).focus({ preventScroll: true })
+  }
+
+  $('open-ship-map').addEventListener('click', () => showDialog())
+  $('back-to-ship').addEventListener('click', backToMap)
   leave.addEventListener('click', () => dialog.close())
-  enter.addEventListener('click', () => {
+  $('enter-theseus').addEventListener('click', () => {
     if (location.hash && location.hash !== '#home') location.hash = 'home'
     dialog.close()
   })
-  replay.addEventListener('click', () => {
-    if (reduceMotion()) return
-    focusAfterIntro = false
-    showDialog(true)
+  $('replay-sailing').addEventListener('click', () => {
+    if (!reduceMotion()) showDialog(true)
   })
-  dialog.addEventListener('close', closeDialog)
+  dialog.addEventListener('cancel', event => {
+    if (!destinationOpen) return
+    event.preventDefault()
+    backToMap()
+  })
+  dialog.addEventListener('close', () => {
+    const focusMain = focusAfterIntro || destinationOpen
+    clearTimeout(introTimer)
+    closePanel()
+    dialog.classList.remove('is-intro')
+    if (focusMain) requestAnimationFrame(focusPage)
+    focusAfterIntro = false
+  })
+  window.addEventListener('resize', positionCamera)
   motion.addEventListener('change', () => {
     if (reduceMotion() && dialog.classList.contains('is-intro')) dialog.close()
   })
@@ -181,26 +234,11 @@ export function initHarbor() {
     const link = event.target.closest('[data-port]')
     if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    if (zoomedBoard) return
-    const board = link.closest('.ship-board')
-    const target = link.getAttribute('href')
-    const navigate = () => {
-      resetZoom()
-      viaShip = true
-      arriving = true
-      if (dialog.open) dialog.close()
-      if (location.hash === target) sync(target.slice(1), document.body.dataset.view)
-      else location.hash = target
-      window.scrollTo({ top: 0, behavior: 'instant' })
-    }
-    if (reduceMotion()) {
-      navigate()
-      return
-    }
-    zoomedBoard = board
-    board.style.setProperty('--camera-origin', link.style.getPropertyValue('--port-x') + ' ' + link.style.getPropertyValue('--port-y'))
-    board.classList.add('is-zooming')
-    zoomTimer = setTimeout(navigate, 460)
+    if (!dialog.open) showDialog()
+    destinationOpen = true
+    const route = link.dataset.port
+    if (location.hash === link.hash) sync(route, document.body.dataset.view)
+    else location.hash = route
   })
 
   return {
