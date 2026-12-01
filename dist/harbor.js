@@ -7,7 +7,7 @@ const parts = [
   { part: 'Cargo crate', destination: 'Parts Agent', route: 'parts-tools', x: 37, y: 62, side: 'left' },
   { part: 'Locker', destination: 'Saved', route: 'saved', x: 63, y: 62, side: 'right' },
   { part: 'Steering wheel', destination: 'Guides', route: 'guides', x: 50, y: 79, side: 'right' },
-  { part: 'Harbor port', destination: 'Home', label: 'Port', route: 'home', x: 83, y: 15, side: 'left' }
+  { part: 'Harbor port', destination: 'Home', label: 'Port', route: 'home', x: 79, y: 19, side: 'left' }
 ]
 
 function drawShip(id) {
@@ -19,17 +19,36 @@ function drawShip(id) {
       <linearGradient id="canvas-${id}" x2="1" y2=".44">
         <stop stop-color="#fff5d9"/><stop offset=".75" stop-color="#f2d9a4"/><stop offset="1" stop-color="#d8aa72"/>
       </linearGradient>
+      <linearGradient id="island-${id}" x2=".7" y2="1">
+        <stop stop-color="#76916f"/><stop offset="1" stop-color="#355e50"/>
+      </linearGradient>
+      <path id="island-outline-${id}" d="M349 21C360 10 380 11 391 21C399 26 403 36 407 47C416 58 416 70 407 83C402 91 405 98 409 109C417 125 411 139 397 145C381 154 364 151 353 142C344 136 343 127 334 121C323 114 317 106 321 95C324 87 338 81 341 72C344 62 330 58 332 45C332 35 339 29 349 21Z"/>
       <clipPath id="planks-${id}">
         <path d="M210 41C176 71 146 115 141 153L135 268Q137 335 169 356Q210 375 251 356Q283 335 285 268L279 153C274 115 244 71 210 41Z"/>
       </clipPath>
     </defs>
     <g class="ship-harbor">
-      <path d="M420 0H374Q363 12 361 31L367 57Q378 78 419 91Z" fill="#173f41" stroke="#54817b" stroke-width="2"/>
-      <path d="M420 0H384Q370 12 371 34L377 55Q390 74 420 78Z" fill="#416b60"/>
-      <path d="M420 0h-19l-13 23 8 25 24 8Z" fill="#567969"/>
-      <path d="M379 44l-40 9 6 24 38-9Z" fill="#ba9565" stroke="#5b4433" stroke-width="2"/>
-      <path d="M346 52l6 23m4-26 6 23m4-25 6 22m4-24 6 22" stroke="#78583d" stroke-opacity=".65"/>
-      <path d="M340 51v6m6 13v9m29-33v5" stroke="#e7c591" stroke-width="3" stroke-linecap="round"/>
+      <use href="#island-outline-${id}" fill="#7caa98" fill-opacity=".14" stroke="#90c0a8" stroke-opacity=".23" stroke-width="10" stroke-linejoin="round"/>
+      <use href="#island-outline-${id}" fill="#c1ac80" stroke="#294d48" stroke-width="2"/>
+      <path d="M351 25C363 15 380 17 389 25C396 32 398 39 402 49C410 60 410 69 402 82C395 92 401 103 405 112C411 125 405 136 395 141C381 148 368 145 358 138C350 132 349 123 339 117C330 112 325 105 326 97C330 88 341 85 346 75C352 62 336 57 337 46C337 38 343 31 351 25Z"
+        fill="url(#island-${id})"/>
+      <path d="M353 36C367 23 384 26 393 39M385 86C378 93 375 100 379 112M343 109C351 110 358 114 362 122"
+        fill="none" stroke="#b4c49b" stroke-opacity=".48" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M347 80C354 84 361 90 367 98C372 106 383 112 393 115M360 91C369 84 374 67 377 49"
+        fill="none" stroke="#d0bd8c" stroke-width="3" stroke-linecap="round"/>
+      <g fill="#2d584b" stroke="#6f9273" stroke-width="1.2">
+        <circle cx="354" cy="48" r="8"/><circle cx="355" cy="58" r="7"/><circle cx="366" cy="44" r="6"/>
+        <circle cx="397" cy="63" r="8"/><circle cx="391" cy="71" r="7"/><circle cx="394" cy="130" r="7"/>
+        <circle cx="384" cy="132" r="6"/><circle cx="368" cy="127" r="7"/>
+      </g>
+      <circle cx="379" cy="39" r="8" fill="#e6ce9d" stroke="#675944" stroke-width="1.5"/>
+      <circle cx="379" cy="39" r="4" fill="#b96851" stroke="#f7e4b4" stroke-width="1"/>
+      <path d="m386 108 13-3 5 12-14 4Z" fill="#b96f59" stroke="#534234" stroke-width="1.4"/>
+      <path d="m387 109 9 5 6 2" fill="none" stroke="#edb385" stroke-width="1.4"/>
+      <path d="m318 72 36 1-1 13-35-1Z" fill="#ba9565" stroke="#5b4433" stroke-width="1.7"/>
+      <path d="m325 73-.5 12m7-12-.3 12m7-12-.3 12m7-12-.3 12" stroke="#78583d" stroke-opacity=".72"/>
+      <path d="M320 72v3m0 8v4m31-14v3m0 8v3" stroke="#e7c591" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M320 52l-5 7 2 7 6-2 2-6Z" fill="#62918b" stroke="#a7c5ad" stroke-opacity=".56"/>
     </g>
     <g class="ship-wake" fill="none" stroke="#a7d9c9" stroke-linecap="round">
       <path d="M138 203C116 265 125 338 73 396M282 203C304 265 295 338 347 396" opacity=".38" stroke-width="2"/>
@@ -84,9 +103,9 @@ function renderMap(mount, index) {
   mount.innerHTML = `<nav class="ship-board" aria-label="Explore Theseus by ship part">
     <div class="ship-camera">
       ${drawShip(index)}
-      ${parts.map(({ part, destination, label = destination, route, x, y, side }) => `<a
+      ${parts.map(({ part, destination, label = destination, route, x, y, side }, order) => `<a
         class="ship-port ship-port-${side}" href="#${route}" data-port="${route}" aria-label="${part}: ${destination}"
-        style="--port-x:${x}%;--port-y:${y}%"
+        style="--port-x:${x}%;--port-y:${y}%;--port-delay:${order * 24}ms"
       ><span class="ship-port-dot" aria-hidden="true"></span><span class="ship-port-label" aria-hidden="true">${label}</span></a>`).join('')}
     </div>
   </nav>`
@@ -109,6 +128,7 @@ export function initHarbor() {
   const reduceMotion = () => motion.matches || document.documentElement.dataset.reduceMotion === 'true'
   let introTimer
   let revealTimer
+  let textAnimations = []
   let selected
   let previousView
 
@@ -122,6 +142,8 @@ export function initHarbor() {
 
   function closePanel() {
     clearTimeout(revealTimer)
+    for (const animation of textAnimations) animation.cancel()
+    textAnimations = []
     if (main.parentElement !== pageSlot) pageSlot.append(main)
     panel.hidden = true
     panel.removeAttribute('data-stage')
@@ -191,7 +213,15 @@ export function initHarbor() {
     clearTimeout(revealTimer)
     const reveal = () => {
       if (!dialog.open || !selected) return
+      for (const animation of textAnimations) animation.cancel()
+      textAnimations = []
       panel.dataset.stage = 'shown'
+      if (!reduceMotion()) {
+        textAnimations = [panelTitle, main].map((element, index) => element.animate([
+          { opacity: 0, transform: 'translateY(7px)' },
+          { opacity: 1, transform: 'translateY(0)' }
+        ], { duration: 350, delay: index * 54, easing: 'cubic-bezier(.2,.68,.3,1)', fill: 'backwards' }))
+      }
       requestAnimationFrame(focusPage)
     }
     if (changePart && panel.dataset.stage === 'zooming' && !reduceMotion()) revealTimer = setTimeout(reveal, 440)

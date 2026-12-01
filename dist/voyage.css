@@ -64,8 +64,11 @@ body[data-view="ai"] .start-view { grid-template-areas: "assistant" "coach" "ana
   transition: transform .46s cubic-bezier(.55, .01, .21, 1), opacity .46s ease;
 }
 .ship-board.is-zoomed .ship-camera { transform: var(--camera-transform); }
-.ship-board.is-zoomed .ship-port { visibility: hidden; }
-.ship-board.is-zoomed .ship-port.is-previewed { visibility: visible; }
+.ship-board.is-zoomed .ship-port:not(.is-previewed) :is(.ship-port-label, .ship-port-dot) {
+  opacity: 0;
+  transition-delay: 0s;
+}
+.ship-board.is-zoomed .ship-port:not(.is-previewed) .ship-port-label { --label-rise: 6px; }
 .ship-drawing {
   position: absolute;
   inset: 0;
@@ -74,6 +77,7 @@ body[data-view="ai"] .start-view { grid-template-areas: "assistant" "coach" "ana
   filter: drop-shadow(6px 9px 9px #00141966);
 }
 .ship-wake { opacity: .58; }
+.ship-harbor { transition: opacity .55s ease .08s; }
 .sailing-dialog:not(.is-intro) .ship-rig {
   transform-origin: 50% 50%;
   animation: deck-in-water 5.4s ease-in-out infinite;
@@ -118,12 +122,13 @@ body[data-view="ai"] .start-view { grid-template-areas: "assistant" "coach" "ana
   border-radius: 50%;
   border: 1px dashed #fff4cda6;
   box-shadow: 0 0 0 1px #20363277;
+  transition: opacity .26s ease var(--port-delay);
 }
 .ship-port-label {
   position: absolute;
   top: 50%;
   left: calc(50% + 24px);
-  transform: translateY(-50%);
+  transform: translateY(calc(-50% + var(--label-rise, 0px)));
   padding: 4px 7px;
   border: 1px solid var(--port-line);
   border-radius: 5px;
@@ -131,7 +136,8 @@ body[data-view="ai"] .start-view { grid-template-areas: "assistant" "coach" "ana
   color: var(--port-text);
   font: 700 clamp(.62rem, 2.8cqw, .85rem)/1.2 'DM Sans', sans-serif;
   white-space: nowrap;
-  transition: opacity .17s ease;
+  transition: opacity .3s ease, transform .35s cubic-bezier(.2,.68,.3,1);
+  transition-delay: var(--port-delay);
 }
 .ship-port-label::before {
   content: '';
@@ -214,8 +220,9 @@ body:has(.sailing-dialog[open]) { overflow: hidden; }
 .sailing-bar h1 {
   margin: 0;
   font: 600 clamp(1.3rem, 4vw, 2.2rem)/1.05 Fraunces, Georgia, serif;
+  transition: opacity .32s ease, transform .37s ease;
 }
-.sailing-footer { justify-content: end; }
+.sailing-footer { justify-content: end; transition: opacity .32s ease; }
 .sailing-control {
   min-height: 44px;
   padding: 7px 13px;
@@ -235,9 +242,10 @@ body:has(.sailing-dialog[open]) { overflow: hidden; }
   overflow: visible;
 }
 .sailing-dialog.is-intro .sailing-chart { overflow: hidden; }
-.sailing-dialog.is-intro .sailing-bar h1 { opacity: 0; }
-.sailing-dialog.is-intro .sailing-footer { visibility: hidden; }
-.sailing-dialog.is-intro .ship-port { visibility: hidden; }
+.sailing-dialog.is-intro .sailing-bar h1 { opacity: 0; transform: translateY(6px); }
+.sailing-dialog.is-intro .sailing-footer { opacity: 0; visibility: hidden; }
+.sailing-dialog.is-intro :is(.ship-port-label, .ship-port-dot) { opacity: 0; transition: none; }
+.sailing-dialog.is-intro .ship-port-label { --label-rise: 6px; }
 .sailing-dialog.is-intro::before { animation: open-sea 4.2s cubic-bezier(.38, .1, .32, 1) both; }
 .sailing-dialog.is-intro::after { animation: sea-flow 4.2s linear both; }
 .sailing-dialog.is-intro .ship-camera { transform-origin: center; animation: sail-out 4.2s cubic-bezier(.3, .05, .32, 1) both; }
@@ -245,7 +253,7 @@ body:has(.sailing-dialog[open]) { overflow: hidden; }
 .sailing-dialog.is-intro .ship-sail { animation: unfurl .66s 1.24s both; }
 .sailing-dialog.is-intro .ship-wrench { animation: reveal-part .4s 1.56s both; }
 .sailing-dialog.is-intro .ship-fixtures { animation: reveal-part .48s 1.81s both; }
-.sailing-dialog.is-intro .ship-harbor { visibility: hidden; }
+.sailing-dialog.is-intro .ship-harbor { opacity: 0; transition: none; }
 .sailing-dialog.is-intro .ship-wake { animation: reveal-part .65s 2.18s both; }
 
 @keyframes step-mast {
@@ -478,7 +486,7 @@ html[data-extra-large-controls="true"] .ship-port { width: 60px; height: 60px; }
 html[data-text-size="200"] body[data-view="home"] .start-view { grid-template-areas: "pitch" "assistant" "coach" "analysis" "ship"; grid-template-rows: auto; }
 html[data-reduce-motion="true"] #replay-sailing { display: none; }
 html[data-reduce-motion="true"] .passing-boats, html[data-calm-layout="true"] .passing-boats { display: none; }
-html[data-reduce-motion="true"] :is(.ship-camera, .ship-panel) { animation: none !important; transition: none !important; }
+html[data-reduce-motion="true"] :is(.ship-camera, .ship-panel, .ship-port-label, .ship-port-dot, .ship-harbor, .sailing-bar h1, .sailing-footer) { animation: none !important; transition: none !important; }
 html[data-reduce-motion="true"] :is(.ship-rig, .ship-wake, .ship-wake path),
 html[data-reduce-motion="true"] .sailing-dialog::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,7 @@ import { createPersonalGuides } from './my-guides.js?v=drafts'
 import { difficultyMarkup, difficultyStars } from './guide-difficulty.js'
 import { initPartsTools } from './parts-tools.js?v=drafts'
 import { buildGuideSearch } from './guide-search.js'
-import { initHarbor } from './harbor.js?v=deck'
+import { initHarbor } from './harbor.js?v=island'
 import { readDraft, writeDraft } from './browser-drafts.js'
 
 const $ = selector => document.querySelector(selector)
