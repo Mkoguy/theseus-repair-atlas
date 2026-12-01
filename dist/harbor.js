@@ -1,4 +1,4 @@
-const introKey = 'theseus:sailed-v1'
+const introKey = 'theseus:sailed-deck'
 const parts = [
   { part: 'Compass', destination: 'Find a fix', route: 'browse', x: 50, y: 19, side: 'left' },
   { part: 'Logbook', destination: 'My Guides', route: 'my-guides', x: 39, y: 31, side: 'left' },
@@ -36,6 +36,7 @@ function drawShip(id) {
       <path d="M153 259Q146 330 133 351M267 259Q274 330 287 351M170 365Q158 389 149 401M250 365Q262 389 271 401" opacity=".68" stroke-width="4"/>
       <path d="M195 367Q181 389 184 405M225 367Q239 389 236 405M204 375Q209 389 205 413M216 375Q211 391 216 408" opacity=".39" stroke-width="3"/>
     </g>
+    <g class="ship-rig">
     <g class="ship-hull">
       <path d="M210 27C173 58 133 112 128 153L122 269Q124 343 161 368Q210 387 259 368Q296 343 298 269L292 153C287 112 247 58 210 27Z" fill="#091d23" stroke="#609992" stroke-opacity=".68" stroke-width="2"/>
       <path d="M210 36C174 68 143 115 136 152L130 269Q133 339 166 361Q210 380 254 361Q287 339 290 269L284 152C277 115 246 68 210 36Z" fill="#375d55" stroke="#102a2b" stroke-width="4"/>
@@ -75,6 +76,7 @@ function drawShip(id) {
         <circle r="4" fill="#e7c482"/>
       </g>
     </g>
+    </g>
   </svg>`
 }
 
@@ -95,6 +97,7 @@ export function initHarbor() {
   const dialog = $('sailing-dialog')
   const title = $('sailing-title')
   const leave = $('leave-sailing')
+  const previewReturn = $('ship-preview-return')
   const main = $('main')
   const pageSlot = $('site-content')
   const panel = $('ship-panel')
@@ -107,8 +110,6 @@ export function initHarbor() {
   let introTimer
   let revealTimer
   let selected
-  let destinationOpen = false
-  let focusAfterIntro = false
   let previousView
 
   document.querySelectorAll('[data-ship-mount]').forEach(renderMap)
@@ -126,24 +127,32 @@ export function initHarbor() {
     panel.removeAttribute('data-stage')
     board.inert = false
     board.classList.remove('is-zoomed')
-    destinationOpen = false
+    previewReturn.hidden = true
+    board.querySelector('.is-previewed')?.classList.remove('is-previewed')
     selected = undefined
   }
 
-  function showDialog(intro = false) {
+  function finishIntro() {
     clearTimeout(introTimer)
+    dialog.classList.remove('is-intro')
+    board.inert = false
+    title.textContent = 'Ship map'
+    leave.textContent = 'Standard view'
+  }
+
+  function showDialog(intro = false) {
     closePanel()
     if (!dialog.open) dialog.showModal()
-    dialog.classList.remove('is-intro')
-    title.textContent = intro ? 'The Ship of Theseus' : 'Ship map'
-    leave.textContent = intro ? 'Skip intro' : 'Exit ship map'
+    finishIntro()
     leave.focus({ preventScroll: true })
     if (!intro) return
     board.inert = true
+    title.textContent = 'The Ship of Theseus'
+    leave.textContent = 'Skip intro'
     // Force the animation to restart if Replay was used from the map.
     void dialog.offsetWidth
     dialog.classList.add('is-intro')
-    introTimer = setTimeout(() => dialog.close(), 4200)
+    introTimer = setTimeout(finishIntro, 4200)
   }
 
   function positionCamera() {
@@ -152,10 +161,14 @@ export function initHarbor() {
     const map = board.getBoundingClientRect()
     const narrow = phone.matches
     const scale = narrow ? 2.1 : 2.25
-    const safeWidth = narrow ? view.width : view.width - panel.offsetWidth
-    const safeHeight = narrow ? view.height - panel.offsetHeight : view.height
-    const x = view.left + safeWidth / 2 - map.left - map.width * selected.x / 100 * scale
-    const y = view.top + (narrow ? (safeHeight + 56) / 2 : safeHeight / 2) - map.top - map.height * selected.y / 100 * scale
+    const preview = previewReturn.getBoundingClientRect()
+    const marker = board.querySelector('[data-port="' + selected.route + '"]')
+    const label = marker.querySelector('.ship-port-label')
+    // Offsets are measured before transforms, so changing ports never accumulates zoom.
+    const labelX = marker.offsetLeft - marker.offsetWidth / 2 + label.offsetLeft + label.offsetWidth / 2
+    const labelY = marker.offsetTop - marker.offsetHeight / 2 + label.offsetTop
+    const x = (preview.left + preview.width / 2 || view.left + view.width / 2) - map.left - labelX * scale
+    const y = (preview.top + preview.height / 2 || view.top + view.height / 2) - map.top - labelY * scale
     board.style.setProperty('--camera-transform', `translate(${x}px, ${y}px) scale(${scale})`)
   }
 
@@ -167,14 +180,17 @@ export function initHarbor() {
       panel.dataset.stage = 'zooming'
       panel.hidden = false
       panelScroll.append(main)
+      previewReturn.hidden = false
     }
     panelScroll.scrollTop = 0
     board.inert = true
+    board.querySelector('.is-previewed')?.classList.remove('is-previewed')
+    board.querySelector('[data-port="' + part.route + '"]').classList.add('is-previewed')
     positionCamera()
     board.classList.add('is-zoomed')
     clearTimeout(revealTimer)
     const reveal = () => {
-      if (!dialog.open || !destinationOpen) return
+      if (!dialog.open || !selected) return
       panel.dataset.stage = 'shown'
       requestAnimationFrame(focusPage)
     }
@@ -184,13 +200,14 @@ export function initHarbor() {
 
   function sync(hash, view) {
     const current = hash === 'saved' ? 'saved' : view === 'guide' ? 'guides' : view
-    const part = partByRoute.get(current)
+    const part = hash && hash !== 'ship' ? partByRoute.get(current) : undefined
     document.querySelectorAll('[data-port]').forEach(link => {
       if (part && link.dataset.port === part.route) link.setAttribute('aria-current', 'page')
       else link.removeAttribute('aria-current')
     })
-    if (destinationOpen && dialog.open && part) {
-      showDestination(part)
+    if (dialog.open && !dialog.classList.contains('is-intro')) {
+      if (part) showDestination(part)
+      else if (selected) closePanel()
     } else if (!dialog.open && previousView && previousView !== view && !reduceMotion()) {
       main.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' })
     }
@@ -200,42 +217,47 @@ export function initHarbor() {
   function backToMap() {
     const active = selected && board.querySelector(`[data-port="${selected.route}"]`)
     closePanel()
+    if (location.hash !== '#ship') location.hash = 'ship'
     ;(active || leave).focus({ preventScroll: true })
   }
 
-  $('open-ship-map').addEventListener('click', () => showDialog())
+  $('open-ship-map').addEventListener('click', () => {
+    if (location.hash && location.hash !== '#ship') location.hash = 'ship'
+    showDialog()
+  })
   $('back-to-ship').addEventListener('click', backToMap)
-  leave.addEventListener('click', () => dialog.close())
-  $('enter-theseus').addEventListener('click', () => {
-    if (location.hash && location.hash !== '#home') location.hash = 'home'
-    dialog.close()
+  previewReturn.addEventListener('click', backToMap)
+  leave.addEventListener('click', () => {
+    if (dialog.classList.contains('is-intro')) finishIntro()
+    else dialog.close()
   })
   $('replay-sailing').addEventListener('click', () => {
     if (!reduceMotion()) showDialog(true)
   })
   dialog.addEventListener('cancel', event => {
-    if (!destinationOpen) return
-    event.preventDefault()
-    backToMap()
+    if (dialog.classList.contains('is-intro')) {
+      event.preventDefault()
+      finishIntro()
+    } else if (selected) {
+      event.preventDefault()
+      backToMap()
+    }
   })
   dialog.addEventListener('close', () => {
-    const focusMain = focusAfterIntro || destinationOpen
-    clearTimeout(introTimer)
+    const focusMain = Boolean(selected)
     closePanel()
-    dialog.classList.remove('is-intro')
+    finishIntro()
     if (focusMain) requestAnimationFrame(focusPage)
-    focusAfterIntro = false
   })
   window.addEventListener('resize', positionCamera)
   motion.addEventListener('change', () => {
-    if (reduceMotion() && dialog.classList.contains('is-intro')) dialog.close()
+    if (reduceMotion() && dialog.classList.contains('is-intro')) finishIntro()
   })
   document.addEventListener('click', event => {
     const link = event.target.closest('[data-port]')
     if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     if (!dialog.open) showDialog()
-    destinationOpen = true
     const route = link.dataset.port
     if (location.hash === link.hash) sync(route, document.body.dataset.view)
     else location.hash = route
@@ -244,16 +266,16 @@ export function initHarbor() {
   return {
     sync,
     start() {
-      if (location.hash && location.hash !== '#home') return
-      if (reduceMotion()) return
-      try {
-        if (sessionStorage.getItem(introKey)) return
-        sessionStorage.setItem(introKey, '1')
-      } catch {
-        // The intro can still play if this browser blocks session storage.
+      let intro = !location.hash && !reduceMotion()
+      if (intro) {
+        try {
+          intro = !sessionStorage.getItem(introKey)
+          sessionStorage.setItem(introKey, '1')
+        } catch {
+          // A browser without storage can replay the intro on refresh.
+        }
       }
-      focusAfterIntro = true
-      showDialog(true)
+      showDialog(intro)
     }
   }
 }

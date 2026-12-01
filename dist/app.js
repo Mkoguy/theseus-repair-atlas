@@ -1,10 +1,11 @@
 import { guides, categories } from './guides.js?v=harbor'
-import { initAiGuide } from './ai.js?v=photo'
-import { createPersonalGuides } from './my-guides.js?v=harbor'
+import { initAiGuide } from './ai.js?v=parrot'
+import { createPersonalGuides } from './my-guides.js?v=drafts'
 import { difficultyMarkup, difficultyStars } from './guide-difficulty.js'
-import { initPartsTools } from './parts-tools.js?v=outreach'
+import { initPartsTools } from './parts-tools.js?v=drafts'
 import { buildGuideSearch } from './guide-search.js'
-import { initHarbor } from './harbor.js?v=voyage2'
+import { initHarbor } from './harbor.js?v=deck'
+import { readDraft, writeDraft } from './browser-drafts.js'
 
 const $ = selector => document.querySelector(selector)
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
@@ -18,7 +19,7 @@ const findGuides = buildGuideSearch(guides)
 const preferenceDefaults = {
   textSize: '100', palette: 'original', highContrast: false, darkMode: true,
   spaciousReading: false, calmLayout: false, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-  largeControls: false
+  extraLargeControls: false
 }
 const savedPreferences = readJson('theseus:preferences', {})
 const preferences = { ...preferenceDefaults }
@@ -37,7 +38,7 @@ function applyPreferences(message = '') {
   const root = document.documentElement
   root.dataset.textSize = preferences.textSize
   root.dataset.palette = preferences.palette
-  for (const key of ['darkMode', 'highContrast', 'spaciousReading', 'calmLayout', 'reduceMotion', 'largeControls']) root.dataset[key] = String(preferences[key])
+  for (const key of ['darkMode', 'highContrast', 'spaciousReading', 'calmLayout', 'reduceMotion', 'extraLargeControls']) root.dataset[key] = String(preferences[key])
   $('#light-mode').checked = !preferences.darkMode
   document.querySelectorAll('[data-setting]').forEach(control => {
     const value = preferences[control.dataset.setting]
@@ -164,12 +165,15 @@ function route() {
   const standalone = ['settings', 'ai', 'parts-tools'].includes(hash)
   const view = myGuides ? 'my-guides' : standalone ? hash : guide ? 'guide' : hash === 'browse' || hash === 'catalog' ? 'browse' : hash === 'guides' || hash === 'saved' ? 'guides' : 'home'
   if ((hash === 'saved') !== state.savedOnly) {
+    const returningToSearch = state.savedOnly
     clearFilters()
+    if (returningToSearch) restoreSearchDraft()
     state.savedOnly = hash === 'saved'
     renderCatalog()
   }
   document.body.dataset.view = view
   harbor.sync(hash, view)
+  if (view !== 'ai' && (view !== 'home' || !hash || hash === 'ship')) assistant.stopVoice()
   $('#settings-view').hidden = hash !== 'settings'
   $('#start-view').hidden = view !== 'home' && view !== 'ai'
   $('.atlas-hero').hidden = view !== 'home'
@@ -235,6 +239,7 @@ function search(value) {
   Object.assign(state, { query: value.trim(), savedOnly: false })
   $('#header-query').value = state.query
   $('#browse-query').value = state.query
+  writeDraft('search', value)
   renderCatalog()
   if (location.hash !== '#browse') location.hash = 'browse'
   else window.scrollTo({ top: 0, behavior: 'instant' })
@@ -247,13 +252,22 @@ function clearFilters() {
   renderCatalog()
 }
 
+function restoreSearchDraft() {
+  const draft = readDraft('search')
+  if (typeof draft !== 'string') return
+  $('#header-query').value = $('#browse-query').value = draft
+  state.query = draft.trim()
+}
+
 document.addEventListener('submit', event => {
   if (!['header-search', 'browse-search'].includes(event.target.id)) return
   event.preventDefault()
   search(event.target.querySelector('input[type="search"]').value)
 })
 
+$('#header-query').addEventListener('input', event => writeDraft('search', event.target.value))
 $('#browse-query').addEventListener('input', event => {
+  writeDraft('search', event.target.value)
   state.query = event.target.value.trim()
   $('#header-query').value = state.query
   renderCatalog()
@@ -296,7 +310,7 @@ document.addEventListener('click', async event => {
     const darkMode = preferences.darkMode
     Object.assign(preferences, preferenceDefaults)
     preferences.darkMode = darkMode
-    if (target.dataset.preset === 'low-vision') Object.assign(preferences, { textSize: '150', highContrast: true, largeControls: true })
+    if (target.dataset.preset === 'low-vision') Object.assign(preferences, { textSize: '150', highContrast: true, extraLargeControls: true })
     if (target.dataset.preset === 'calm') Object.assign(preferences, { spaciousReading: true, calmLayout: true, reduceMotion: true })
     savePreferences(`${target.querySelector('strong')?.textContent || 'Preset'} settings applied and saved.`)
   }
@@ -317,7 +331,10 @@ document.addEventListener('click', async event => {
       ;(button || $('#catalog-title')).focus({ preventScroll: true })
     }
   }
-  if (target.id === 'clear-filters') clearFilters()
+  if (target.id === 'clear-filters') {
+    writeDraft('search', null)
+    clearFilters()
+  }
   if (target.id === 'empty-reset') {
     clearFilters()
     location.hash = 'guides'
@@ -358,6 +375,7 @@ for (const [id, values, allLabel] of [
     document.getElementById(id).add(new Option(label, value))
   }
 }
+restoreSearchDraft()
 renderCatalog()
 applyPreferences()
 const harbor = initHarbor()
@@ -376,7 +394,7 @@ const assistant = initAiGuide({
   findGuides,
   editDraft: draft => {
     personalGuides.stageDraft(draft)
-    location.hash = 'my-guides/new'
+    location.hash = 'my-guides/new/assistant'
   }
 })
 const partsTools = initPartsTools()

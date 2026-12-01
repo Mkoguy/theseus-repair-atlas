@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-dark-mode="true">
+<html lang="en" data-dark-mode="true" data-large-controls="true">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,12 +12,12 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./styles.css?v=harbor">
     <link rel="stylesheet" href="./refinements.css?v=harbor">
-    <link rel="stylesheet" href="./workspace.css?v=guide-photos">
+    <link rel="stylesheet" href="./workspace.css?v=boat">
     <link rel="stylesheet" href="./workbench.css?v=parts-agent">
     <link rel="stylesheet" href="./atlas.css?v=voyage">
     <link rel="stylesheet" href="./modern.css?v=voyage">
-    <link rel="stylesheet" href="./voyage.css?v=2">
-    <script type="module" src="./app.js?v=voyage2"></script>
+    <link rel="stylesheet" href="./voyage.css?v=deck">
+    <script type="module" src="./app.js?v=deck"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
@@ -54,11 +54,14 @@
         <h1 id="sailing-title">Ship map</h1>
         <button id="leave-sailing" class="sailing-control" type="button" autofocus>Skip intro</button>
       </div>
+      <div class="passing-boats" aria-hidden="true"><span></span><span></span></div>
       <div class="sailing-chart" data-ship-mount></div>
       <div class="sailing-footer">
         <button id="replay-sailing" class="sailing-control" type="button">Replay intro</button>
-        <button id="enter-theseus" class="sailing-control sailing-enter" type="button">Enter Theseus</button>
       </div>
+      <button id="ship-preview-return" class="ship-preview-return" type="button" aria-label="Return to the full ship map" hidden>
+        <span>↶ Full ship</span>
+      </button>
       <section id="ship-panel" class="ship-panel" aria-labelledby="ship-panel-title" hidden>
         <div class="ship-panel-bar">
           <button id="back-to-ship" class="ship-panel-back" type="button">← Back to ship</button>
@@ -69,7 +72,6 @@
     </dialog>
 
     <div class="site-layout">
-      <div class="ad-slot" aria-hidden="true"><img src="./assets/blank-banner.png" width="160" height="600" alt=""></div>
       <div class="site-voyage" id="site-content">
     <main id="main" tabindex="-1">
       <div id="start-view" class="start-view shell" hidden>
@@ -85,7 +87,20 @@
 
         <section id="ai-view" class="ai-view" aria-labelledby="ai-title">
           <div class="assistant-heading">
-            <h2 id="ai-title" tabindex="-1">Repair Assistant</h2>
+            <div class="parrot-intro">
+              <svg class="assistant-parrot" viewBox="0 0 82 82" aria-hidden="true" focusable="false">
+                <circle cx="41" cy="41" r="37" fill="#cdded0"/>
+                <path d="m48 54 14 10-9 9-15-14" fill="#336c71"/>
+                <path d="M30 49c0-12 7-19 18-19 13 0 21 9 20 20-2 13-14 18-27 15-8-2-12-7-11-16Z" fill="#477b57"/>
+                <path d="M38 48c4-7 12-9 19-6 3 8-2 17-15 17l-7-3Z" fill="#79a46b"/>
+                <path d="M21 37c-4-10 1-20 12-25 10-3 21 3 24 12 3 10-4 20-15 22S24 45 21 37Z" fill="#bf694b"/>
+                <path d="M26 34c-3-7 1-13 8-15 7-1 13 3 13 9 0 7-6 12-13 12-3 0-6-2-8-6Z" fill="#fee9ba"/>
+                <path d="M26 29c-9-4-17 1-17 9 7-4 12 4 19 2Z" fill="#e3ad55"/>
+                <circle cx="34" cy="27" r="3" fill="#24312b"/>
+                <path d="M38 66v4m10-3v3M31 72h25" stroke="#805532" stroke-width="4" stroke-linecap="round"/>
+              </svg>
+              <div><h2 id="ai-title" tabindex="-1">Repair Assistant</h2><p>Find a fix and let the parrot read each step while you work.</p></div>
+            </div>
           </div>
           <form id="ai-form" class="ai-form">
             <div class="ai-field">
@@ -105,6 +120,31 @@
             <button id="ai-submit" class="button button-primary" type="submit" disabled>Checking availability…</button>
             <p class="ai-privacy" id="ai-privacy"></p>
             <p id="ai-status" class="ai-status" role="status"></p>
+          </form>
+        </section>
+        <section id="repair-coach" class="repair-coach" aria-labelledby="coach-title" hidden>
+          <h2 id="coach-title" tabindex="-1">Repair with the parrot</h2>
+          <p id="coach-guide" class="coach-guide"></p>
+          <p id="coach-safety" class="coach-safety"></p>
+          <div class="coach-step" aria-live="polite" aria-atomic="true">
+            <p id="coach-progress"></p>
+            <h3 id="coach-step-title"></h3>
+            <p id="coach-step-detail"></p>
+          </div>
+          <div class="coach-controls">
+            <button id="coach-back" class="button button-secondary" type="button">Previous step</button>
+            <button id="coach-speak" class="button button-secondary" type="button" hidden>Read step</button>
+            <button id="coach-next" class="button button-primary" type="button">Next step</button>
+            <button id="coach-listen" class="button button-secondary" type="button" aria-describedby="coach-voice-help" hidden>Voice command</button>
+          </div>
+          <p class="coach-voice-help" id="coach-voice-help" hidden>Say “next”, “back”, or “repeat”. Your browser may send the audio to its speech service.</p>
+          <p class="coach-voice-help" id="coach-status" role="status"></p>
+          <form id="coach-follow-up" class="coach-follow-up" hidden>
+            <label for="coach-question">Ask the parrot about this step</label>
+            <textarea id="coach-question" rows="2" maxlength="400" required></textarea>
+            <button class="button button-primary" type="submit">Ask Gemini</button>
+            <p class="coach-voice-help">Asking sends this question, the current step, and your repair photo to Google Gemini.</p>
+            <p id="coach-answer" role="status"></p>
           </form>
         </section>
         <div id="ai-result" class="ai-result" hidden></div>
@@ -245,7 +285,7 @@
               <section class="settings-panel" aria-labelledby="presets-title"><div class="settings-panel-heading"><span class="settings-icon" aria-hidden="true">✦</span><div><h2 id="presets-title">Start with a preset</h2><p>You can still change every option below.</p></div></div><div class="preset-grid"><button type="button" data-preset="default"><strong>Original</strong><span>The full Theseus look</span></button><button type="button" data-preset="low-vision"><strong>Easier to see</strong><span>Larger text and stronger contrast</span></button><button type="button" data-preset="calm"><strong>Calm focus</strong><span>More space and less movement</span></button></div></section>
               <section class="settings-panel" aria-labelledby="vision-title"><div class="settings-panel-heading"><span class="settings-icon" aria-hidden="true">◉</span><div><h2 id="vision-title">Sight and color</h2><p>The meaning of buttons and labels never depends on color alone.</p></div></div><div class="setting-row"><label for="setting-text-size"><strong>Text size</strong><span>Enlarge words and controls without browser setup.</span></label><select id="setting-text-size" data-setting="textSize"><option value="100">Standard · 100%</option><option value="125">Larger · 125%</option><option value="150">Extra large · 150%</option><option value="200">Maximum · 200%</option></select></div><label class="setting-row setting-toggle"><span><strong>High contrast</strong><span>Make text, borders, and buttons stand out more.</span></span><input type="checkbox" data-setting="highContrast" role="switch"></label><fieldset class="palette-field"><legend>Color palette</legend><p>Try alternate colors if some hues are hard to tell apart.</p><div class="palette-grid"><label><input type="radio" name="palette" value="original" data-setting="palette"><span class="palette-swatch swatch-original" aria-hidden="true"></span><strong>Original</strong><small>Aegean teal and clay</small></label><label><input type="radio" name="palette" value="blue-amber" data-setting="palette"><span class="palette-swatch swatch-blue-amber" aria-hidden="true"></span><strong>Blue &amp; amber</strong><small>For red–green confusion</small></label><label><input type="radio" name="palette" value="coral-charcoal" data-setting="palette"><span class="palette-swatch swatch-coral-charcoal" aria-hidden="true"></span><strong>Coral &amp; charcoal</strong><small>For blue–yellow confusion</small></label><label><input type="radio" name="palette" value="monochrome" data-setting="palette"><span class="palette-swatch swatch-monochrome" aria-hidden="true"></span><strong>Monochrome</strong><small>Shape and words first</small></label></div></fieldset></section>
               <section class="settings-panel" aria-labelledby="comfort-title"><div class="settings-panel-heading"><span class="settings-icon" aria-hidden="true">≋</span><div><h2 id="comfort-title">Reading and focus</h2><p>Give instructions more room to breathe.</p></div></div><label class="setting-row setting-toggle"><span><strong>Spacious reading</strong><span>Use wider line spacing and a simple sans-serif font.</span></span><input type="checkbox" data-setting="spaciousReading" role="switch"></label><label class="setting-row setting-toggle"><span><strong>Calm layout</strong><span>Reduce decorative patterns and keep guide text prominent.</span></span><input type="checkbox" data-setting="calmLayout" role="switch"></label></section>
-              <section class="settings-panel" aria-labelledby="interaction-title"><div class="settings-panel-heading"><span class="settings-icon" aria-hidden="true">⌘</span><div><h2 id="interaction-title">Movement and controls</h2><p>Make the site comfortable to navigate.</p></div></div><label class="setting-row setting-toggle"><span><strong>Reduce motion</strong><span>Stop hover movement and smooth scrolling.</span></span><input type="checkbox" data-setting="reduceMotion" role="switch"></label><label class="setting-row setting-toggle"><span><strong>Large controls</strong><span>Give buttons and checkboxes more space to click or tap.</span></span><input type="checkbox" data-setting="largeControls" role="switch"></label></section>
+              <section class="settings-panel" aria-labelledby="interaction-title"><div class="settings-panel-heading"><span class="settings-icon" aria-hidden="true">⌘</span><div><h2 id="interaction-title">Movement and controls</h2><p>Make the site comfortable to navigate.</p></div></div><label class="setting-row setting-toggle"><span><strong>Reduce motion</strong><span>Stop hover movement and smooth scrolling.</span></span><input type="checkbox" data-setting="reduceMotion" role="switch"></label><label class="setting-row setting-toggle"><span><strong>Extra-large controls</strong><span>Make the default large controls even bigger.</span></span><input type="checkbox" data-setting="extraLargeControls" role="switch"></label></section>
               <div class="settings-actions"><button id="reset-accessibility" class="button button-secondary" type="button">Reset to original settings</button><span id="settings-status" role="status" aria-live="polite">Your choices save automatically on this browser.</span></div>
             </div>
             <aside class="settings-preview" aria-labelledby="preview-title"><div class="preview-caption">LIVE PREVIEW</div><div class="preview-card"><div class="preview-art" aria-hidden="true"><span>↝</span></div><span class="preview-tag">1/5 DIFFICULTY</span><h2 id="preview-title">A small fix can go a long way.</h2><p>This is how guide text and controls will feel with your choices.</p><span class="button button-primary" aria-hidden="true">Example button</span></div><div class="settings-help"><h2>Built in for everyone</h2><ul><li>Use <kbd>Tab</kbd> to move between controls and <kbd>Enter</kbd> to activate them.</li><li>Press <kbd>/</kbd> to jump to search.</li><li>Every guide has written steps and a link to its original source.</li><li>Use your browser’s zoom if you need more than the largest text option.</li></ul></div></aside>
@@ -256,7 +296,6 @@
       <section id="guide-view" class="guide-view" hidden aria-live="off"></section>
     </main>
       </div>
-      <div class="ad-slot" aria-hidden="true"><img src="./assets/blank-banner.png" width="160" height="600" alt=""></div>
     </div>
 
     <footer class="site-footer"><div class="shell footer-inner"><div><span class="brand footer-brand">theseus<span class="brand-period">.</span></span><p>Keep what matters in motion.</p></div><div class="footer-links"><a href="#method">How it works</a></div><div class="footer-note">Parts links open external stores. Check compatibility before buying. Videos and expert guides belong to their creators.</div></div></footer>

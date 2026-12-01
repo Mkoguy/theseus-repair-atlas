@@ -1,4 +1,6 @@
 import { prepareGuidePhoto } from './guide-photos.js?v=photo'
+import { readDraft, writeDraft } from './browser-drafts.js'
+import { initRepairCoach } from './repair-coach.js'
 
 export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
   const $ = id => document.getElementById(id)
@@ -12,6 +14,11 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
   const preview = $('ai-photo-preview')
   const previewImage = $('ai-photo-image')
   const problem = $('ai-problem')
+  const coach = initRepairCoach()
+  const coachGuides = new Map()
+  const savedProblem = readDraft('assistant-description')
+  if (typeof savedProblem === 'string') problem.value = savedProblem
+  problem.addEventListener('input', () => writeDraft('assistant-description', problem.value))
   let availability
   let activeDraft
   let preparedPhoto
@@ -84,6 +91,17 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
     })
   }
 
+  async function requestAnalysis(description, attachment, followUp) {
+    const response = await fetch('/api/guides', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ description, photo: await encodePhoto(attachment), ...followUp }),
+      signal: AbortSignal.timeout(30_000)
+    })
+    const payload = await response.json()
+    if (!response.ok) throw new Error(payload.message || 'The repair assistant is unavailable.')
+    return payload
+  }
+
   const list = values => '<ul>' + values.map(value => '<li>' + text(value) + '</li>').join('') + '</ul>'
 
   function open() {
@@ -112,9 +130,11 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
 
   function relatedMarkup(matches) {
     if (!matches.length) return '<p>No close match in the library. Try the exact model number or one of the search links.</p>'
+    for (const guide of matches) coachGuides.set(guide.id, guide)
     return '<ul class="assistant-match-list">' + matches.map(guide =>
       '<li><a href="#guide/' + encodeURIComponent(guide.id) + '">' + text(guide.title) + '</a>' +
-      '<p>' + text(guide.summary) + ' · ' + guide.minutes + ' min</p></li>'
+      '<p>' + text(guide.summary) + ' · ' + guide.minutes + ' min</p>' +
+      '<button class="button button-secondary" type="button" data-coach-guide="' + text(guide.id) + '">Follow steps with the parrot</button></li>'
     ).join('') + '</ul>'
   }
 
@@ -126,11 +146,13 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
 
   function showMatches(matches, details) {
     activeDraft = undefined
+    coachGuides.clear()
     showResult('<div class="ai-result-panel"><h2 id="ai-result-title" tabindex="-1">Library matches</h2>' +
       relatedMarkup(matches) + '</div>' + researchLinks(details))
   }
 
-  function showDraft(guide, details, matches) {
+  function showDraft(guide, details, matches, attachment) {
+    coachGuides.clear()
     activeDraft = {
       title: guide.title, summary: guide.overview.slice(0, 500), safety: guide.safety,
       tools: guide.tools, parts: guide.parts, steps: guide.steps.map(step => step.detail),
@@ -152,6 +174,10 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
       (matches.length ? '<section class="ai-result-panel"><h3>Related guides</h3>' + relatedMarkup(matches) + '</section>' : '') +
       '</div>' + researchLinks(details)
     )
+    coach.start(guide, async (question, step) => {
+      const payload = await requestAnalysis(details, attachment, { question, step: step?.detail })
+      return payload.answer
+    })
   }
 
   form.addEventListener('submit', async event => {
@@ -179,14 +205,8 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
     updateSubmit()
     status.textContent = 'Looking at your photo and description…'
     try {
-      const response = await fetch('/api/guides', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ description, photo: await encodePhoto(attachment) }),
-        signal: AbortSignal.timeout(30_000)
-      })
-      const payload = await response.json()
-      if (!response.ok) throw new Error(payload.message || 'The photo could not be analyzed.')
-      showDraft(payload.guide, description, matches)
+      const payload = await requestAnalysis(description, attachment)
+      showDraft(payload.guide, description, matches, attachment)
       status.textContent = 'Analysis ready. Check the instructions for your exact model before starting.'
     } catch (error) {
       showMatches(matches, description)
@@ -201,11 +221,17 @@ export function initAiGuide({ escapeHtml: text, findGuides, editDraft }) {
 
   result.addEventListener('click', event => {
     if (event.target.id === 'ai-edit' && activeDraft) editDraft(activeDraft)
+    const id = event.target.closest('[data-coach-guide]')?.dataset.coachGuide
+    const guide = coachGuides.get(id)
+    if (guide) coach.start({ ...guide, steps: guide.steps.map(([title, detail]) => ({ title, detail })) })
   })
   $('generate-guide').addEventListener('click', () => {
     const query = $('header-query').value.trim()
-    if (!problem.value && query) problem.value = query
+    if (!problem.value && query) {
+      problem.value = query
+      writeDraft('assistant-description', query)
+    }
   })
 
-  return { open }
+  return { open, stopVoice: coach.stopVoice }
 }

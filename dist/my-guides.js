@@ -3,6 +3,7 @@ import { prepareGuidePhoto } from './guide-photos.js'
 import { difficultyLevels, difficultyMarkup, difficultyStars } from './guide-difficulty.js'
 import { readMesh } from './mesh-geometry.js'
 import { mountModelViewer } from './model-viewer.js'
+import { readDraft, writeDraft } from './browser-drafts.js'
 
 const ROOT = '#my-guides'
 const MAX_STEPS = 30
@@ -25,7 +26,7 @@ function webUrl(value) {
 
 export function createPersonalGuides({ content, categories, escapeHtml: text }) {
   const choices = [...categories, 'Other']
-  let query = ''
+  let query = readDraft('my-guides-search') || ''
   let category = ''
   let pendingMessage = ''
   let library = []
@@ -34,7 +35,10 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
   let pageVersion = 0
   let articleModels = []
   let activeViewer
+  let draftTimer
+  const draftAttachments = new Map()
   const imageUrls = new Map()
+  const photoKey = photo => [photo.width, photo.height, photo.blob.type, photo.blob.size].join('/')
 
   function photoUrl(blob) {
     if (!imageUrls.has(blob)) imageUrls.set(blob, URL.createObjectURL(blob))
@@ -47,6 +51,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
   }
 
   function close() {
+    saveEditorDraft()
     pageVersion++
     activeViewer?.destroy()
     activeViewer = undefined
@@ -103,7 +108,8 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
     document.title = 'My Guides — Theseus'
     content.innerHTML = '<div class="personal-heading"><div>' + heading('My Guides') +
       '<p>Find the repair guides you’ve written. They are saved in this browser.</p></div>' +
-      '<a class="button button-primary" href="' + ROOT + '/new">Create a guide</a></div>' +
+      '<a class="button button-primary" href="' + ROOT + '/new">' + (readDraft('guide:new') ? 'Resume draft' : 'Create a guide') + '</a></div>' +
+      (readDraft('guide:assistant') ? '<p><a href="' + ROOT + '/new/assistant">Resume the assistant draft</a></p>' : '') +
       '<div class="personal-filters">' +
       '<label>Search my guides<input id="my-guide-search" type="search" placeholder="Search titles, parts, or steps" value="' + text(query) + '"></label>' +
       '<label>Category<select id="my-guide-category"><option value="">All categories</option>' + categoryOptions(category) + '</select></label></div>' +
@@ -277,7 +283,16 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
     content.querySelector('[data-doc-mode="preview"]').setAttribute('aria-pressed', 'false')
   }
 
-  function showEditor(guide) {
+  function showEditor(guide, draftId) {
+    const draftKey = 'guide:' + draftId
+    const files = draftAttachments.get(draftKey) || {}
+    const draft = readDraft(draftKey)
+    const startingPhotos = files.photos || guide?.photos || []
+    const photos = startingPhotos.map(photo => ({
+      ...photo,
+      description: draft?.photoDescriptions?.[photoKey(photo)] ?? photo.description
+    }))
+    guide = { ...guide, ...draft, photos, models: files.models || guide?.models || [] }
     const title = guide?.id ? 'Edit guide' : 'Create a guide'
     document.title = title + ' — Theseus'
     const field = (label, name, max, multiline = false) => {
@@ -287,7 +302,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
         : '<input name="' + name + '" maxlength="' + max + '" value="' + value + '" required>') + '</label>'
     }
     content.innerHTML = (guide?.id ? '<a class="personal-back" href="' + text(guideLink(guide.id)) + '">Back to guide</a>' : back) +
-      '<div class="personal-heading">' + heading(title) + '</div>' +
+      '<div class="personal-heading"><div>' + heading(title) + '<p class="draft-note" id="guide-draft-note">Draft text saves in this browser as you type.</p></div></div>' +
       '<div class="doc-toolbar" role="toolbar" aria-label="Guide editing tools">' +
       '<button class="button button-secondary" type="button" data-doc-mode="edit" aria-pressed="true">Edit</button>' +
       '<button class="button button-secondary" type="button" data-doc-mode="preview" aria-pressed="false">Preview</button>' +
@@ -312,7 +327,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
       '<small class="personal-muted" id="difficulty-help">1 star is easiest. 5 stars is hardest.</small></label>' +
       field('Summary', 'summary', 500, true) + field('Safety and preparation notes', 'safety', 1200, true) + '</section>' +
       '<section id="doc-supplies" class="doc-editor-section"><h2>Tools &amp; parts</h2>' +
-      '<label>Tools (one per line)<textarea name="tools" rows="3" maxlength="1200">' + text(guide?.tools.join('\n') || '') + '</textarea></label>' +
+      '<label>Tools (one per line)<textarea name="tools" rows="3" maxlength="1200">' + text(guide.tools?.join('\n') || '') + '</textarea></label>' +
       '<fieldset class="personal-step-fields"><legend>Parts and materials</legend><div id="personal-parts"></div>' +
       '<button class="button button-secondary" type="button" data-part-add>Add a part</button></fieldset></section>' +
       '<section id="doc-steps" class="doc-editor-section"><h2>Repair steps</h2><div id="personal-steps"></div>' +
@@ -330,8 +345,8 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
       '</section><p id="personal-error" role="alert"></p></form>' +
       '<div id="personal-document-preview" hidden></div></div>'
     const form = content.querySelector('form')
-    editor = { form, id: guide?.id, photos: guide?.photos || [], models: guide?.models || [], busy: false }
-    for (const part of guide ? guideParts(guide) : []) appendPart(part)
+    editor = { form, id: guide.id, photos: guide.photos, models: guide.models, draftKey, dirty: false, busy: false }
+    for (const part of guide.parts ? guideParts(guide) : []) appendPart(part)
     updatePartCount()
     renderPhotoEditor()
     renderModelFiles()
@@ -344,16 +359,22 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
     close()
     const version = pageVersion
     const [, id, action] = hash.split('/')
-    if (id === 'new' && !action) {
-      showEditor(stagedDraft)
-      stagedDraft = undefined
+    if (id === 'new' && (!action || action === 'assistant')) {
+      showEditor(action === 'assistant' ? stagedDraft : undefined, action || 'new')
+      if (action === 'assistant' && stagedDraft) {
+        stagedDraft = undefined
+        if (!readDraft(editor.draftKey)) {
+          editor.dirty = true
+          saveEditorDraft()
+        }
+      }
     } else {
       content.innerHTML = '<div class="personal-heading">' + heading('My Guides') + '</div><p role="status">Loading guides…</p>'
       try {
         if (id) {
           const guide = await getGuide(id)
           if (version !== pageVersion) return
-          if (guide && action === 'edit') showEditor(guide)
+          if (guide && action === 'edit') showEditor(guide, id)
           else if (guide) showGuide(guide)
           else {
             document.title = 'Guide unavailable — Theseus'
@@ -376,7 +397,31 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
     content.querySelector('#my-guides-title').focus({ preventScroll: true })
   }
 
+  function saveEditorDraft() {
+    clearTimeout(draftTimer)
+    if (!editor?.dirty) return
+    const { draftKey, photos, models } = editor
+    const fields = readDocumentFields(editor.form)
+    draftAttachments.set(draftKey, { photos, models })
+    const stored = writeDraft(draftKey, {
+      ...fields, photoDescriptions: Object.fromEntries(photos.map(photo => [photoKey(photo), photo.description]))
+    })
+    content.querySelector('#guide-draft-note').textContent = stored
+      ? 'Draft text saved in this browser.'
+      : 'Draft saved for this visit. Browser storage is unavailable.'
+    editor.dirty = false
+  }
+
+  function draftChanged() {
+    if (!editor) return
+    editor.dirty = true
+    clearTimeout(draftTimer)
+    draftTimer = setTimeout(saveEditorDraft, 200)
+  }
+
+  window.addEventListener('pagehide', saveEditorDraft)
   content.addEventListener('input', event => {
+    if (editor?.form.contains(event.target)) draftChanged()
     const photoIndex = event.target.dataset.photoDescription
     if (photoIndex !== undefined && editor?.photos[photoIndex]) {
       editor.photos[photoIndex].description = event.target.value
@@ -384,6 +429,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
     }
     if (event.target.id !== 'my-guide-search') return
     query = event.target.value
+    writeDraft('my-guides-search', query)
     renderResults()
   })
 
@@ -402,6 +448,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
   }
 
   content.addEventListener('change', async event => {
+    if (event.target.tagName === 'SELECT' && editor?.form.contains(event.target)) draftChanged()
     if (event.target.id === 'personal-model-input') {
       const current = editor
       const file = event.target.files[0]
@@ -414,6 +461,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
         await readMesh(file)
         if (current !== editor) return
         current.models.push(file)
+        draftChanged()
         status.textContent = 'Attached ' + file.name + '.'
       } catch (error) {
         status.textContent = error.message
@@ -441,6 +489,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
           const photo = await prepareGuidePhoto(file)
           if (current !== editor) return
           current.photos.push(photo)
+          draftChanged()
         } catch (error) {
           messages.push(file.name + ': ' + (error instanceof DOMException ? 'Could not read the image.' : error.message))
         }
@@ -456,21 +505,31 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
     renderResults()
   })
 
-  function collectDocument(current) {
-    const values = new FormData(current.form)
-    const get = field => String(values.get(field) || '').trim()
-    const parts = [...current.form.querySelectorAll('.personal-part-row')].map(row => ({
-      name: row.querySelector('[name="part-name"]').value.trim(),
-      quantity: row.querySelector('[name="part-quantity"]').value.trim(),
-      url: webUrl(row.querySelector('[name="part-link"]').value.trim())
-    })).filter(part => part.name)
+  function readDocumentFields(form) {
+    const values = new FormData(form)
+    const get = field => String(values.get(field) || '')
+    const parts = [...form.querySelectorAll('.personal-part-row')].map(row => ({
+      name: row.querySelector('[name="part-name"]').value,
+      quantity: row.querySelector('[name="part-quantity"]').value,
+      url: row.querySelector('[name="part-link"]').value
+    }))
     return {
       title: get('title'), summary: get('summary'), category: get('category'), safety: get('safety'),
-      difficulty: Number(get('difficulty')), photos: current.photos.map(photo => ({ ...photo, description: photo.description.trim() })),
-      tools: get('tools').split(/\r?\n/).map(line => line.trim()).filter(Boolean), parts,
-      steps: values.getAll('step').map(value => value.trim()),
-      stepTitles: values.getAll('step-title').map(value => value.trim()),
-      reference: webUrl(get('reference')), models: [...current.models]
+      difficulty: Number(get('difficulty')), tools: get('tools').split(/\r?\n/), parts,
+      steps: values.getAll('step'), stepTitles: values.getAll('step-title'), reference: get('reference')
+    }
+  }
+
+  function collectDocument(current) {
+    const fields = readDocumentFields(current.form)
+    return {
+      ...fields,
+      title: fields.title.trim(), summary: fields.summary.trim(), safety: fields.safety.trim(),
+      tools: fields.tools.map(line => line.trim()).filter(Boolean),
+      parts: fields.parts.map(part => ({ name: part.name.trim(), quantity: part.quantity.trim(), url: webUrl(part.url) })).filter(part => part.name),
+      steps: fields.steps.map(step => step.trim()), stepTitles: fields.stepTitles.map(title => title.trim()),
+      reference: webUrl(fields.reference), photos: current.photos.map(photo => ({ ...photo, description: photo.description.trim() })),
+      models: [...current.models]
     }
   }
 
@@ -511,6 +570,8 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
       }
     }
     const id = current.id || crypto.randomUUID()
+    saveEditorDraft()
+    const savedDraft = readDraft(current.draftKey)
     current.saving = true
     setBusy(current, true)
     try {
@@ -521,6 +582,11 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
     } finally {
       current.saving = false
       if (current === editor) setBusy(current, false)
+    }
+    // Keep a newer draft if the editor changed while the previous save completed.
+    if (!current.dirty && readDraft(current.draftKey) === savedDraft) {
+      writeDraft(current.draftKey, null)
+      draftAttachments.delete(current.draftKey)
     }
     if (current !== editor) return
     pendingMessage = 'Guide saved.'
@@ -547,6 +613,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
       const marker = button.dataset.docStyle === 'bold' ? '**' : '*'
       if (active.value.length + marker.length * 2 <= active.maxLength) {
         active.setRangeText(marker + selected + marker, start, end, 'end')
+        draftChanged()
         active.focus()
         active.setSelectionRange(start + marker.length, start + marker.length + selected.length)
       }
@@ -598,6 +665,7 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
       numberSteps()
       neighbor?.querySelector('textarea').focus()
     }
+    if (button.matches('[data-step-move], [data-model-remove], [data-part-add], [data-part-remove], [data-photo-remove], [data-personal-add], [data-personal-remove]')) draftChanged()
     if (button.hasAttribute('data-personal-delete')) {
       content.querySelector('#personal-delete-confirm').hidden = false
       button.hidden = true
@@ -621,6 +689,8 @@ export function createPersonalGuides({ content, categories, escapeHtml: text }) 
       } finally {
         button.disabled = false
       }
+      writeDraft('guide:' + button.dataset.personalConfirm, null)
+      draftAttachments.delete('guide:' + button.dataset.personalConfirm)
       if (version !== pageVersion) return
       pendingMessage = 'Guide deleted.'
       location.hash = ROOT

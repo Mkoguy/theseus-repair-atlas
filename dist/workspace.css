@@ -4,16 +4,6 @@
   min-height: 70vh;
 }
 .site-layout main { min-width: 0; }
-.ad-slot { display: none; }
-.ad-slot img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--market-line);
-  border-radius: 8px;
-  background: var(--market-surface);
-}
-
 .header-actions a[href="#my-guides"] {
   background: var(--market-action);
   color: var(--market-action-ink);
@@ -291,19 +281,6 @@ html[data-dark-mode="true"] :is(.step-item, .card-bottom, .supply-list li) { bor
 html[data-dark-mode="true"] .progress-track { background: var(--market-soft); }
 html[data-dark-mode="true"] .card-art .art-label { color: #193235; }
 
-@media (min-width: 1260px) {
-  .site-layout {
-    grid-template-columns: minmax(85px, 1fr) minmax(0, 1320px) minmax(85px, 1fr);
-    padding-inline: 12px;
-    column-gap: 8px;
-  }
-  .ad-slot {
-    display: block;
-    width: min(100%, 160px);
-    justify-self: center;
-    margin-top: 24px;
-  }
-}
 @media (min-width: 1260px) and (max-width: 1470px) {
   .guide-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -339,6 +316,5 @@ html[data-text-size="200"] .personal-filters { grid-template-columns: 1fr; }
 }
 @media print {
   .site-layout { display: block; padding: 0; }
-  .ad-slot { display: none !important; }
 }
 

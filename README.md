@@ -13,11 +13,14 @@ Edit the application files under `dist`. The public deployment packages that fol
 
 ## Ship map
 
-The first homepage visit in a browsing session plays a short overhead sailing intro. Use **Skip intro** to enter immediately or **Ship map → Replay intro** to see it again. Selecting a part zooms the ship and opens the matching section in a right-side panel on desktop or a bottom sheet on phones. **Back to ship** closes the panel. The wheel opens Guides, the mast wrench opens Settings, and the harbor port opens Home. Reduced motion skips the intro and the transition animations.
+The first homepage visit in a browsing session plays a short overhead sailing intro and stays on the ship map. Select a destination to zoom into its label and open a right-side panel on desktop or a bottom sheet on phones. Tap the boat preview or use **Back to ship** to return to the map. The wheel opens Guides, the mast wrench opens Settings, and the harbor port opens Home. **Standard view** opens the regular site navigation. Reduced motion stops the intro, sea motion, and transitions.
+
+Draft text in the guide editor, Repair Assistant, and Parts Agent saves on the current browser. Personal guide draft attachments stay available during the open tab session. Use **Save guide** to store a finished guide and its files.
 
 ## Photo Repair Assistant
 
 Take or upload one photo and write a short description. Gemini reports visible clues, what it can't confirm, and safe first steps. When Gemini is unavailable, Theseus suggests curated guides using the description.
+The parrot can read curated or generated steps aloud and advance when you use voice commands on supported browsers. Gemini follow-up questions reuse the repair photo from the current analysis.
 
 1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey). Choose an eligible free-tier project to try the app without enabling billing.
 2. For WebStorm, create the Git-ignored `.env.local` file in the project root and add `GEMINI_API_KEY=your_key_here`. Restart **Theseus Desktop and Mobile**.

@@ -1,4 +1,5 @@
 import { mountModelViewer } from './model-viewer.js'
+import { readDraft, writeDraft } from './browser-drafts.js'
 
 const emailPattern = /^[a-z0-9.!#$&'*+\/=_~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/i
 
@@ -34,6 +35,23 @@ export function initPartsTools() {
   let sending = false
   let submitted = false
   let loading = false
+  const fields = ['contact', 'manufacturer', 'email', 'model', 'part', 'kind']
+  const savedFields = readDraft('parts-fields') || {}
+  let messageDraft = readDraft('parts-message')
+  let reviewKey
+
+  for (const name of fields) {
+    if (typeof savedFields[name] === 'string') form.elements[name].value = savedFields[name]
+  }
+
+  const currentFields = () => Object.fromEntries(fields.map(name => [name, form.elements[name].value]))
+
+  function getContact(values) {
+    if (values.contact !== 'custom') return contacts.get(values.contact)
+    const name = values.manufacturer.trim()
+    const email = values.email.trim()
+    if (name && emailPattern.test(email)) return { name, email }
+  }
 
   function showContact() {
     const custom = choice.value === 'custom'
@@ -69,6 +87,11 @@ export function initPartsTools() {
         const option = new Option(contact.name, contact.id)
         choice.add(option, choice.querySelector('[value="custom"]'))
       }
+      if (!choice.value && contacts.has(savedFields.contact)) choice.value = savedFields.contact
+      const keepReview = !review.hidden
+      showContact()
+      if (keepReview) review.hidden = false
+      else restoreReview()
       status.textContent = {
         ready: 'Direct email is available for manufacturers with a listed email address.',
         'sign-in': 'Sign in to check access to direct email. You can also use the manufacturer’s contact options.',
@@ -112,30 +135,11 @@ export function initPartsTools() {
     sendButton.disabled = !direct || !hasMessage || !approved.checked || sending || submitted
   }
 
-  choice.addEventListener('change', showContact)
-  form.addEventListener('input', () => {
-    $('parts-form-status').textContent = ''
-    if (!sending) review.hidden = true
-  })
-  form.addEventListener('submit', event => {
-    event.preventDefault()
-    if (sending) return
-    const values = new FormData(form)
-    const model = values.get('model').trim()
-    const part = values.get('part').trim()
-    const name = values.get('manufacturer')?.trim()
-    const email = values.get('email')?.trim()
-    const contact = choice.value === 'custom' && name && emailPattern.test(email)
-      ? { name, email }
-      : contacts.get(choice.value)
-    if (!contact || !model || !part) {
-      $('parts-form-status').textContent = 'Enter the manufacturer’s official contact, your model, and the part you need.'
-      return
-    }
+  function showReview(contact, draft, focus = false) {
     selected = contact
-    const request = buildRequest(contact, model, part, values.get('kind'))
-    subject.value = request.subject
-    message.value = request.message
+    reviewKey = JSON.stringify(currentFields())
+    subject.value = draft.subject
+    message.value = draft.message
     submitted = false
     approved.checked = false
     review.hidden = false
@@ -145,11 +149,43 @@ export function initPartsTools() {
     sendStatus.textContent = ''
     copyStatus.textContent = ''
     updateReviewActions()
-    $('parts-review-heading').focus()
+    if (focus) $('parts-review-heading').focus()
+  }
+
+  function restoreReview() {
+    const values = currentFields()
+    if (messageDraft?.key !== JSON.stringify(values)) return
+    const contact = getContact(values)
+    if (contact) showReview(contact, messageDraft)
+  }
+
+  choice.addEventListener('change', showContact)
+  form.addEventListener('input', () => {
+    writeDraft('parts-fields', currentFields())
+    $('parts-form-status').textContent = ''
+    if (!sending) review.hidden = true
+  })
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    if (sending) return
+    const values = currentFields()
+    const model = values.model.trim()
+    const part = values.part.trim()
+    const contact = getContact(values)
+    if (!contact || !model || !part) {
+      $('parts-form-status').textContent = 'Enter the manufacturer’s official contact, your model, and the part you need.'
+      return
+    }
+    const request = messageDraft?.key === JSON.stringify(values) ? messageDraft : buildRequest(contact, model, part, values.kind)
+    showReview(contact, request, true)
   })
 
   review.addEventListener('input', event => {
-    if (event.target === subject || event.target === message) approved.checked = false
+    if (event.target === subject || event.target === message) {
+      approved.checked = false
+      messageDraft = { key: reviewKey, subject: subject.value, message: message.value }
+      writeDraft('parts-message', messageDraft)
+    }
     updateReviewActions()
   })
 
@@ -177,6 +213,8 @@ export function initPartsTools() {
       const result = await response.json()
       if (!response.ok || !result.reference) throw new Error(result.message || 'Email delivery could not be confirmed.')
       submitted = true
+      messageDraft = null
+      writeDraft('parts-message', null)
       sendStatus.textContent = 'Your email was accepted for delivery to ' + result.recipient + '. Watch ' +
         access.replyTo + ' for replies. Reference: ' + result.reference
     } catch (error) {
@@ -203,5 +241,6 @@ export function initPartsTools() {
   })
 
   showContact()
+  restoreReview()
   return { open }
 }
